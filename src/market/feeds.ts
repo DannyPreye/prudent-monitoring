@@ -3,10 +3,12 @@ import { z } from "zod";
 export type Quote = { slug: string; source: string; sourceUrl: string; price: number; currency: string; unit: string; asOf: Date };
 export type Feed = { source: string; needs?: string; fetch: () => Promise<Quote[]> };
 
-const get = async (url: string, headers: Record<string, string> = {}) => {
-  const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; price-check)", ...headers }, signal: AbortSignal.timeout(12_000), cache: "no-store" });
+const get = async (url: string, headers: Record<string, string> = {}, triesLeft = 1): Promise<unknown> => {
+  let res: Response;
+  try { res = await fetch(url, { headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; price-check)", ...headers }, signal: AbortSignal.timeout(12_000), cache: "no-store" }); }
+  catch (e) { if (triesLeft) return get(url, headers, triesLeft - 1); throw e; }
   if (!res.ok) throw new Error(`Answered with status ${res.status}`);
-  return res.json() as Promise<unknown>;
+  return res.json();
 };
 const num = z.coerce.number().positive().finite();
 

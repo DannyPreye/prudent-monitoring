@@ -41,7 +41,7 @@ export function StepsMeasure({ milestones, big }: { milestones: TransactionSumma
   );
 }
 export function Key() {
-  return <div className="key"><span><i style={{ background: "var(--verified)" }} />Counted by Prudent</span><span><i style={{ background: "var(--hatch)" }} />Due but missing</span><span><i />Agreed, not due yet</span></div>;
+  return <div className="key"><span><i style={{ background: "var(--verified)" }} />Confirmed by Prudent</span><span><i style={{ background: "var(--hatch)" }} />Due but missing</span><span><i />Agreed, not due yet</span></div>;
 }
 
 const REPORT = { draft: ["draft", "Draft"], verified: ["checked", "Verified, not published"], published: ["done", "Published"], superseded: ["old", "Replaced"] } as const;

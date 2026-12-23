@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db";
 import { auditLog, commodities, feedRuns, fxRates, pricePoints } from "@/db/schema";
@@ -13,9 +13,10 @@ async function store(db: Db, quotes: Quote[]) {
   const ids = new Map((await db.select().from(commodities)).map((c) => [c.slug, c.id]));
   const rows = quotes.filter((q) => ids.has(q.slug)).map((q) => {
     const cents = q.currency === "USX";
-    return { commodityId: ids.get(q.slug)!, source: q.source, sourceUrl: q.sourceUrl, method: "api" as const, price: q.price, currency: q.currency, unit: q.unit, asOf: q.asOf, perTonne: toPerTonne(cents ? q.price / 100 : q.price, q.unit, q.slug), perTonneCurrency: (q.currency === "NGN" ? "NGN" : "USD") as "NGN" | "USD" };
+    return { commodityId: ids.get(q.slug)!, source: q.source, sourceUrl: q.sourceUrl, method: "api" as const, price: q.price, currency: q.currency, unit: q.unit,
+      // One price per source per day; a later check the same day replaces it.
+      asOf: new Date(q.asOf.toISOString().slice(0, 10)), perTonne: toPerTonne(cents ? q.price / 100 : q.price, q.unit, q.slug), perTonneCurrency: (q.currency === "NGN" ? "NGN" : "USD") as "NGN" | "USD" };
   });
-  const { sql } = await import("drizzle-orm");
   await db.insert(pricePoints).values(rows).onConflictDoUpdate({ target: [pricePoints.commodityId, pricePoints.source, pricePoints.asOf], set: { price: sql`excluded.price`, perTonne: sql`excluded.per_tonne`, fetchedAt: new Date() } });
   return rows.length;
 }

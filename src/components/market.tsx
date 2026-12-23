@@ -26,7 +26,8 @@ export function Trend({ m }: { m: Market }) {
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="none" style={{ height: 130, display: "block", borderBottom: "1.5px solid var(--ink)" }} role="img" aria-label={`From ${money(v[0], unit)} to ${money(v[v.length - 1], unit)} per tonne. Low ${money(lo, unit)}, high ${money(hi, unit)}.`}>
         <path d={s.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`).join("")} fill="none" stroke="var(--verified)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
       </svg>
-      <figcaption className="between small soft" style={{ marginTop: ".4rem" }}><span>{day(s[0].at)}</span><span>Low {money(lo, unit)}, high {money(hi, unit)} a tonne</span><span>{day(s[s.length - 1].at)}</span></figcaption>
+      <figcaption className="between small soft" style={{ marginTop: ".4rem" }}><span>{day(s[0].at)}</span><span>{day(s[s.length - 1].at)}</span></figcaption>
+      <p className="small">Between {money(lo, unit)} and {money(hi, unit)} a tonne over this time.</p>
     </figure>
   );
 }
@@ -39,7 +40,7 @@ export function PriceFacts({ m }: { m: Market }) {
       <p style={{ fontSize: "1.5rem", fontWeight: 640, lineHeight: 1.2 }}>{m.nairaPerTonne ? naira(m.nairaPerTonne * 100) : money(l.perTonne, l.perTonneCurrency)} <span className="small soft" style={{ fontWeight: 400 }}>per tonne</span></p>
       <p className="small" style={{ marginTop: ".5rem", display: "flex", gap: ".5rem", flexWrap: "wrap" }}>{m.stale && <span className="tag watch">Outdated</span>}{l.method === "manual" && <span className="tag old">Entered by hand</span>}{!m.commodity.comparable && <span className="tag old">Benchmark only</span>}</p>
       <dl className="facts small" style={{ marginTop: ".8rem" }}>
-        <div><dt>Quoted as</dt><dd>{money(l.price, l.currency)} per {l.unit.replace("_", " ")}</dd></div>
+        <div><dt>Quoted as</dt><dd>{money(l.price, l.currency)} per {/^(mt|t|metric.ton)$/.test(l.unit) ? "tonne" : l.unit.replace("_", " ")}</dd></div>
         <div><dt>Source</dt><dd><a className="link" href={l.sourceUrl} target="_blank" rel="noreferrer">{l.source}</a></dd></div>
         <div><dt>Price date</dt><dd>{day(l.asOf)}</dd></div>
         <div><dt>Last updated</dt><dd>{when(l.fetchedAt)}</dd></div>

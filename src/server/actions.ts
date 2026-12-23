@@ -63,10 +63,10 @@ export const saveDraft = async (_: FormState, f: FormData) => act(async (db, v) 
   const files = await Promise.all(f.getAll("files").filter((x): x is File => x instanceof File && x.size > 0).map(async (x) => ({ name: x.name, bytes: Buffer.from(await x.arrayBuffer()) })));
   const transactionId = s(f, "transactionId");
   const id = await svc.saveDraft(db, v, { transactionId, reportId: s(f, "reportId") || undefined }, { ...plain(f), milestoneIds: f.getAll("milestoneIds") }, files);
+  if (f.get("verify")) await svc.verifyReport(db, v, id);
   return { to: `/transactions/${transactionId}/reports/${id}` };
 });
 export const removeEvidence = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.removeEvidence(db, v, s(f, "id")); return { done: "File removed." }; });
-export const verifyReport = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.verifyReport(db, v, s(f, "id")); return { done: "Verified. Clients still cannot see it." }; });
 export const returnToDraft = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.returnToDraft(db, v, s(f, "id")); return { done: "Back to draft." }; });
 export const publishReport = async (_: FormState, f: FormData) => act(async (db, v) => ({ to: `/transactions/${await svc.publishReport(db, v, s(f, "id"))}?published=1` }));
 export const amendReport = async (_: FormState, f: FormData) => act(async (db, v) => ({ to: `/transactions/${s(f, "transactionId")}/reports/${await svc.amendReport(db, v, s(f, "id"), s(f, "reason"))}` }));

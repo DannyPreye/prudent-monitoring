@@ -6,7 +6,7 @@ import { ReportForm } from "@/components/report-form";
 import { getDb } from "@/db";
 import { procurementRisk } from "@/lib/calc";
 import { day, pct, tonnesText, when } from "@/lib/format";
-import { amendReport, publishReport, removeEvidence, returnToDraft, verifyReport } from "@/server/actions";
+import { amendReport, publishReport, removeEvidence, returnToDraft } from "@/server/actions";
 import { requireViewer } from "@/server/auth";
 import { getTransaction } from "@/server/queries";
 
@@ -35,7 +35,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         </div>
         <aside>
           {staff && r.status !== "superseded" && <section className="sheet"><h2>{draft ? "Next: verify" : r.status === "verified" ? "Next: publish" : "Change something"}</h2>
-            {draft && <ActionForm action={verifyReport} submit="Verify this report"><input type="hidden" name="id" value={r.id} /><p className="small">Save your edits first. Verifying confirms the evidence supports the findings, and locks the report.</p></ActionForm>}
+            {draft && <p>Check the findings against the evidence, then choose <b>Save and verify</b>. That locks the report. Nobody outside Prudent sees it until you publish.</p>}
             {r.status === "verified" && <div className="form"><ActionForm action={publishReport} submit="Publish to both parties"><input type="hidden" name="id" value={r.id} /><p className="small">{t.owner.name} and {investors} will see this report and its files. {risk ? <b>It will raise an alert: {pct(risk.pct)} short.</b> : "It will not raise a volume alert."}</p></ActionForm><ActionForm action={returnToDraft} submit="Back to draft" quiet slim><input type="hidden" name="id" value={r.id} /></ActionForm></div>}
             {r.status === "published" && <ActionForm action={amendReport} submit="Start an amendment" quiet><input type="hidden" name="id" value={r.id} /><input type="hidden" name="transactionId" value={t.id} /><p className="small">Published reports are never edited. An amendment becomes version {r.version + 1} and this one stays on record.</p><Field label="Why it needs changing" name="reason" /></ActionForm>}
           </section>}

@@ -33,7 +33,6 @@ export default async function TransactionPage({ params, searchParams }: { params
             {t.reports.length ? <div className="rows">{t.reports.map((r) => <div key={r.id}><div className="between"><h3><Link className="link" href={`/transactions/${t.id}/reports/${r.id}`}>{r.title}</Link></h3><ReportTag status={r.status} /></div><p className="small soft">Visited {day(r.visitedOn)}, {r.location}. {plural(r.evidence.length, "file")} attached{r.version > 1 ? `. Version ${r.version}` : ""}.</p>{r.tonnesToDate != null && <p className="small">Counted {r.tonnesToDate.toLocaleString("en-NG")} tonnes to date.</p>}</div>)}</div> : <p className="empty">{staff ? "Write the first report after your next visit." : "Prudent has not published a report yet."}</p>}
           </section>
           <Prices t={t} />
-          <section className="sheet"><h2>History</h2><ol className="time">{t.history.map((h) => <li key={h.id} className={h.internal ? "" : "solid"}><div><p>{h.summary}.</p><p className="small soft">{h.actor}, {when(h.createdAt)}{h.internal ? ". Only Prudent sees this entry" : ""}</p></div></li>)}</ol></section>
         </div>
         <aside>
           <section className="sheet"><h2>{v.role === "investee" ? "What you owe" : "Money"}</h2>
@@ -50,6 +49,7 @@ export default async function TransactionPage({ params, searchParams }: { params
           <section className="sheet"><h2>What was agreed</h2><p className="small">{t.activity}</p><dl className="facts small" style={{ marginTop: "1rem" }}><div><dt>Volume alert</dt><dd>Over {pct(t.shortfallThresholdPct)} short</dd></div><div><dt>Price alert</dt><dd>Down over {pct(t.priceDropThresholdPct)} in 30 days</dd></div></dl></section>
         </aside>
       </div>
+      <section className="sheet" style={{ marginTop: "1.5rem" }}><h2>History</h2><ol className="time">{t.history.map((h) => <li key={h.id} className={h.internal ? "" : "solid"}><div><p>{h.summary}.</p><p className="small soft">{h.actor}, {when(h.createdAt)}{h.internal ? ". Only Prudent sees this entry" : ""}</p></div></li>)}</ol></section>
     </>
   );
 }

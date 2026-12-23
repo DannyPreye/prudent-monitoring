@@ -15,7 +15,7 @@ pnpm run setup               # tables, sample data, first prices
 pnpm dev -p 3210
 ```
 
-Checks: `pnpm typecheck`, `pnpm test`, and `pnpm build && pnpm test:e2e` (uses installed Chrome).
+Checks: `pnpm typecheck`, `pnpm test`, and `pnpm build && pnpm test:e2e` (first run `pnpm exec playwright install chromium`, or set `E2E_BROWSER` to an installed browser).
 
 ## Accounts
 
@@ -65,6 +65,10 @@ No open feed we found carries Nigerian sesame, so Prudent enters the published p
 ## Assumptions
 
 Volumes, prices and dates the brief did not give for Horizon and Meridian are fictional. One Prudent user may draft, verify and publish, so a reviewer can run the whole flow; the audit trail records who did each step.
+
+## AI tools used
+
+Claude Code (Claude Opus) helped write the code, tests and this document, research price sources, and check screens in a browser.
 
 ## Known limits, and what production needs
 

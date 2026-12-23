@@ -17,7 +17,7 @@ const worst = (l: TransactionSummary[]) => l.flatMap((t) => t.alerts.map((a) => 
 function Risks({ list, title }: { list: TransactionSummary[]; title: string }) {
   const found = worst(list);
   return (
-    <section className="sheet"><h2>{title}</h2>
+    <section className="sheet urgent"><h2>{title}</h2>
       {found.length ? <div className="rows">{found.map(({ a, t }) => (
         <div key={a.id}><div className="alert">
           <div className="between"><h3><Link className="link" href={`/transactions/${t.id}#risks`}>{a.title}</Link></h3><SeverityTag severity={a.severity} /></div>
@@ -55,7 +55,7 @@ function Capital({ list }: { list: TransactionSummary[] }) {
   const top = Math.max(...list.map((t) => t.principal)), flagged = list.filter((t) => t.alerts.length).length;
   return (
     <>
-      <div className="head"><div><h1>{naira(sum(list, "outstanding"))} of your capital is still out</h1><p>You deployed {naira(sum(list, "principal"))} across {plural(list.length, "transaction")} and {naira(sum(list, "repaid"))} has come back. {flagged ? `${flagged === 1 ? "One needs" : `${flagged} need`} your attention.` : "All are within the agreed limits."}</p></div></div>
+      <div className="head"><div><h1>{naira(sum(list, "outstanding"))} of your capital is still out</h1><p>You deployed {naira(sum(list, "principal"))} across {plural(list.length, "transaction")} and {naira(sum(list, "repaid"))} has come back. {flagged ? `${flagged === 1 ? (list.length === 1 ? "It needs" : "One needs") : `${flagged} need`} your attention.` : list.length === 1 ? "It is within the agreed limits." : "All are within the agreed limits."}</p></div></div>
       <section className="sheet"><div className="between" style={{ marginBottom: "1rem" }}><h2>Where it is</h2><p className="small soft">Longer bars hold more of your money. Solid is repaid.</p></div>
         {[...list].sort((a, b) => b.outstanding - a.outstanding).map((t) => (
           <Link key={t.id} href={`/transactions/${t.id}`} className="stake">

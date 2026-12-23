@@ -25,12 +25,12 @@ test("the brief's workflow, through all three portals", async ({ page }) => {
   await page.getByLabel(/^Evidence/).setInputFiles({ name: "count.pdf", mimeType: "application/pdf", buffer: samplePdf(["count"]) });
   await page.getByRole("button", { name: "Save draft" }).click(); await expect(page.getByRole("link", { name: "count.pdf" })).toBeVisible();
   const report = page.url(), file = (await page.getByRole("link", { name: "count.pdf" }).getAttribute("href"))!;
-  await page.getByRole("button", { name: "Verify this report" }).click(); await expect(page.getByRole("button", { name: "Publish to both parties" })).toBeVisible();
+  await page.getByRole("button", { name: "Save and verify" }).click(); await expect(page.getByRole("button", { name: "Publish to both parties" })).toBeVisible();
 
   await as(page, "Investor B"); await page.goto(record); await expect(page.getByText("Prudent has not published a report yet.")).toBeVisible();
   await page.goto(report); await expect(page.getByText("We could not find that")).toBeVisible(); expect((await page.request.get(file)).status()).toBe(404);
 
-  await as(page, "Prudent"); await page.goto(report); await page.getByRole("button", { name: "Publish to both parties" }).click(); await expect(page.getByText("Procurement is 20% short")).toBeVisible();
+  await as(page, "Prudent"); await page.goto(report); await page.getByRole("button", { name: "Publish to both parties" }).click(); await expect(page.getByRole("heading", { name: "Procurement is 20% short" })).toBeVisible();
   await page.getByText("Recommend an action").click(); await page.getByLabel("What should happen").fill("Replace the late supplier by January."); await page.getByRole("button", { name: "Share with both parties" }).click(); await expect(page.getByText("Recommendation shared with both parties.")).toBeVisible();
   await page.getByText("Record a repayment").click(); await page.getByLabel(/^Amount/).fill("90000000"); await page.getByLabel("Date paid").fill("2026-12-21"); await page.getByLabel("Bank reference").fill("HZ-1"); await page.getByRole("button", { name: "Record repayment" }).click();
   await expect(page.getByText(/more than the ₦40m/)).toBeVisible(); await expect(page.getByLabel("Bank reference")).toHaveValue("HZ-1");

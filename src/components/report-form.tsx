@@ -11,7 +11,7 @@ export function ReportForm({ transactionId, expected, limit, milestones, report:
   const [count, setCount] = useState(r?.tonnesToDate?.toString() ?? ""), [due, setDue] = useState((r?.tonnesDueByVisit ?? expected).toString());
   const c = Number(count), d = Number(due), ready = count.trim() !== "" && c >= 0 && d > 0, risk = ready ? procurementRisk(d, c, limit) : null;
   return (
-    <ActionForm action={saveDraft} submit="Save draft">
+    <ActionForm action={saveDraft} submit="Save draft" quiet={!!r} also={r && { name: "verify", label: "Save and verify" }}>
       <input type="hidden" name="transactionId" value={transactionId} />{r && <input type="hidden" name="reportId" value={r.id} />}
       <div className="grid2">
         <Field wide label="Title" name="title" defaultValue={r?.title} placeholder="Warehouse count, Kano" />
@@ -25,7 +25,7 @@ export function ReportForm({ transactionId, expected, limit, milestones, report:
       </div>}</div>
       <Field as="textarea" label="What you found" name="findings" defaultValue={r?.findings} />
       <fieldset><legend>Milestones this visit confirms</legend><div>{milestones.map((m) => <label className="check" key={m.id}><input type="checkbox" name="milestoneIds" value={m.id} defaultChecked={r?.milestoneIds.includes(m.id)} /><span>{m.title}{m.done && <span className="soft small"> (already confirmed)</span>}</span></label>)}</div></fieldset>
-      <label className="field"><span>Evidence</span><input type="file" name="files" multiple accept="application/pdf,image/jpeg,image/png,image/webp" /><span className="hint">Photos, documents or inspection reports. PDF, JPEG, PNG or WebP, up to 4 MB per save.</span></label>
+      <div className="field"><label htmlFor="files">Evidence</label><input id="files" type="file" name="files" multiple accept="application/pdf,image/jpeg,image/png,image/webp" /><span className="hint">Photos, documents or inspection reports. PDF, JPEG, PNG or WebP, up to 4 MB per save.</span></div>
     </ActionForm>
   );
 }
