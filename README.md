@@ -27,6 +27,16 @@ All use `DEMO_PASSWORD`. The sign-in page also offers one-click access when `SHO
 | team@investor-a.example, team@investor-b.example | Investors |
 | office@alpha.example, office@horizon.example, office@meridian.example | Investees |
 
+The demo Prudent account is an admin, so reviewers can invite people under **People**. While `SHOW_DEMO_LOGINS=1`, the six shared accounts cannot be switched off or have their passwords changed. Anyone using the demo can create accounts, so start with a fresh database before any real use.
+
+### How accounts work
+
+- Nobody can register. An admin makes a one-time link (3 days to join, 1 hour for a new password) and sends it themselves; the app does not send email.
+- Role and business come from the invitation, never from the form. Only a hash of each link is stored.
+- Five wrong passwords for one email from one address pauses sign-in for 15 minutes, with wider limits per address and per account. Counts live in the database, so they hold across servers.
+- Sessions last 12 hours and extend while in use. Switching an account off, or setting a new password, ends them at once.
+- Every account change is in the audit trail.
+
 ## How it is built
 
 Next.js (App Router), TypeScript, Postgres with Drizzle, Better Auth, Zod, Tailwind. Neon and Vercel in production.
@@ -64,7 +74,7 @@ No open feed we found carries Nigerian sesame, so Prudent enters the published p
 
 ## Assumptions
 
-Volumes, prices and dates the brief did not give for Horizon and Meridian are fictional. One Prudent user may draft, verify and publish, so a reviewer can run the whole flow; the audit trail records who did each step.
+Volumes, prices and dates the brief did not give are fictional: volumes, prices and dates for Horizon and Meridian, and prices and dates for Alpha. One Prudent user may draft, verify and publish, so a reviewer can run the whole flow; the audit trail records who did each step.
 
 ## AI tools used
 
@@ -72,9 +82,9 @@ Claude Code (Claude Opus) helped write the code, tests and this document, resear
 
 ## Known limits, and what production needs
 
-- Require a second person to verify. Add named Prudent roles.
+- Require a second person to verify. Split the Prudent role further than admin and staff.
 - Move evidence to object storage with virus scanning; the current limit is 4 MB per save.
-- Email or SMS alerts, password reset, and two-factor sign-in.
+- Email delivery for alerts, invitations and password links, and two-factor sign-in.
 - One investor per transaction in the form. The data model already allows several.
 - A licensed price feed with an agreement, in place of the unofficial one.
 - Postgres row-level security as a second barrier behind the access rule.

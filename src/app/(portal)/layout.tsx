@@ -14,12 +14,12 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <header className="top"><div className="top-in">
+      <header className="top"><div className="top-in container mx-auto px-5">
         <Link href="/" className="brand"><Logo />Prudent</Link>
-        <Nav links={LINKS[v.role]} />
-        <div className="who"><span>{v.name}</span><form action={signOut}><button>Sign out</button></form></div>
+        <Nav links={v.isAdmin ? [...LINKS.prudent, { href: "/people", label: "People" }] : LINKS[v.role]} />
+        <div className="who"><Link href="/account">{v.name}</Link><form action={signOut}><button>Sign out</button></form></div>
       </div></header>
-      <main id="main" className="page">{children}</main>
+      <main id="main" className="page container mx-auto px-5">{children}</main>
     </>
   );
 }

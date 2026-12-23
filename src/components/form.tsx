@@ -1,6 +1,7 @@
 "use client";
 import { createContext, startTransition, useActionState, useContext, useEffect, useId, useRef } from "react";
 import type { FormState } from "@/server/actions";
+import { CopyLink } from "./copy-link";
 
 const Errors = createContext<Record<string, string>>({});
 type Action = (s: FormState, f: FormData) => Promise<FormState>;
@@ -19,6 +20,7 @@ export function ActionForm({ action, children, submit, also, quiet, slim, reset,
         {children}
         {state.error && <p role="alert" tabIndex={-1} className="say bad">{state.error}</p>}
         {state.done && <p role="status" className="say">{state.done}</p>}
+        {state.link && <CopyLink url={state.link} />}
         {confirm && <p className="small soft">{confirm}</p>}
         <div className="flex flex-wrap gap-3"><button className={`btn${quiet ? " quiet" : ""}${slim ? " slim" : ""}`} disabled={pending}>{pending ? "Working…" : submit}</button>{also && <button className="btn" name={also.name} value="1" disabled={pending}>{also.label}</button>}</div>
       </form>

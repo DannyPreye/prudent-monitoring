@@ -7,3 +7,5 @@ export const demoAccounts = [
   { email: "office@horizon.example", name: "Horizon Trading", role: "investee", org: "Horizon Trading", label: "Horizon Trading", note: "Soybeans, just started" },
   { email: "office@meridian.example", name: "Meridian Minerals", role: "investee", org: "Meridian Minerals", label: "Meridian Minerals", note: "Lithium, on track" },
 ] as const;
+/** While the demo is open to anyone, nobody may lock the other reviewers out of a shared account. */
+export const isLockedDemo = (email: string) => process.env.SHOW_DEMO_LOGINS === "1" && demoAccounts.some((a) => a.email === email);

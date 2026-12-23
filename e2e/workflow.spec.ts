@@ -44,7 +44,7 @@ test("the brief's workflow, through all three portals", async ({ page }) => {
 });
 
 test("signed-out visitors reach nothing, and wrong passwords are refused", async ({ page }) => {
-  for (const p of ["/", "/transactions", "/market", "/profiles"]) { await page.goto(p); await expect(page).toHaveURL(/login/); }
+  for (const p of ["/", "/transactions", "/market", "/profiles", "/people", "/account"]) { await page.goto(p); await expect(page).toHaveURL(/login/); }
   expect((await page.request.get("/api/cron/prices")).status()).toBe(404);
   expect((await page.request.post("/api/auth/sign-up/email", { data: { email: "x@x.example", password: "long-enough-password", name: "x", role: "prudent" } })).ok()).toBe(false);
   await page.getByLabel("Email").fill("desk@prudent.example"); await page.getByLabel("Password").fill("wrong-password"); await page.getByRole("button", { name: "Sign in", exact: true }).click(); await expect(page.getByText("do not match an account")).toBeVisible();
@@ -53,7 +53,7 @@ test("signed-out visitors reach nothing, and wrong passwords are refused", async
 test("no screen scrolls sideways on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 }); await page.goto("/login"); await fits(page);
   for (const who of ["Investor A", "Alpha Commodities", "Prudent"]) { await as(page, who); await fits(page); await page.goto("/market"); await fits(page); }
-  for (const p of ["/transactions", "/transactions/new", "/profiles"]) { await page.goto(p); await fits(page); }
+  for (const p of ["/transactions", "/transactions/new", "/profiles", "/people", "/account"]) { await page.goto(p); await fits(page); }
   await page.goto("/transactions"); await page.getByRole("link", { name: "Alpha Commodities" }).click(); await expect(page.getByText("Who can see this")).toBeVisible(); await fits(page);
   await page.getByRole("link", { name: "Warehouse count, Kano" }).click(); await expect(page.getByText("Record of this report")).toBeVisible(); await fits(page);
 });

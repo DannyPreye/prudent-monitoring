@@ -7,12 +7,13 @@ import { ZodError } from "zod";
 import { getDb, type Db } from "@/db";
 import { recordPrice, refreshMarket } from "@/market/refresh";
 import { NotAllowed, Refused, type Viewer } from "./access";
-import { auth, currentViewer } from "./auth";
-import { demoAccounts } from "./demo";
+import { auth, currentViewer, siteUrl } from "./auth";
+import { demoAccounts, isLockedDemo } from "./demo";
+import * as people from "./people";
 import * as svc from "./services";
 
-export type FormState = { error?: string; fields?: Record<string, string>; done?: string; n?: number };
-type Outcome = { done?: string; to?: string };
+export type FormState = { error?: string; fields?: Record<string, string>; done?: string; n?: number; /** A one-time link, shown once. */ link?: string };
+type Outcome = { done?: string; to?: string; link?: string };
 
 /** Signs in, runs, and turns expected failures into words. Unexpected ones are logged, not shown. */
 async function act(run: (db: Db, v: Viewer) => Promise<Outcome>): Promise<FormState> {
@@ -30,7 +31,7 @@ async function act(run: (db: Db, v: Viewer) => Promise<Outcome>): Promise<FormSt
   }
   revalidatePath("/", "layout");
   if (out.to) redirect(out.to);
-  return { done: out.done ?? "Saved.", n: Date.now() };
+  return { done: out.done ?? "Saved.", link: out.link, n: Date.now() };
 }
 const plain = (f: FormData) => Object.fromEntries([...f.entries()].filter(([k, v]) => typeof v === "string" && !k.startsWith("$")));
 const s = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -38,9 +39,13 @@ const s = (f: FormData, k: string) => String(f.get(k) ?? "");
 export async function signIn(_: FormState, f: FormData): Promise<FormState> {
   const demo = demoAccounts.find((a) => a.email === s(f, "demo"));
   if (demo && process.env.SHOW_DEMO_LOGINS !== "1") return { error: "Demo sign-in is switched off." };
+  const email = demo?.email ?? s(f, "email").trim().toLowerCase(), h = await headers();
   try {
-    await auth().api.signInEmail({ headers: await headers(), body: { email: demo?.email ?? s(f, "email").trim(), password: demo ? process.env.DEMO_PASSWORD ?? "" : s(f, "password") } });
+    const attempt = demo ? null : await people.startAttempt(getDb(), email, h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown");
+    await auth().api.signInEmail({ headers: h, body: { email, password: demo ? process.env.DEMO_PASSWORD ?? "" : s(f, "password") } });
+    await attempt?.succeeded();
   } catch (e) {
+    if (e instanceof Refused) return { error: e.message, n: Date.now() };
     if (isAPIError(e)) return { error: "That email and password do not match an account.", n: Date.now() };
     console.error(e);
     return { error: "Sign-in is not working right now. Please try again shortly.", n: Date.now() };
@@ -50,6 +55,38 @@ export async function signIn(_: FormState, f: FormData): Promise<FormState> {
 export async function signOut() {
   await auth().api.signOut({ headers: await headers() });
   redirect("/login");
+}
+
+/* ---- Accounts ---- */
+const joinLink = (token: string) => `${siteUrl()}/join/${token}`;
+export const invitePerson = async (_: FormState, f: FormData) => act(async (db, v) => ({ link: joinLink(await people.invite(db, v, plain(f))), done: `Send this link to ${s(f, "name")} yourself. It works once, for 3 days, and is not shown again.` }));
+export const resetAccess = async (_: FormState, f: FormData) => act(async (db, v) => ({ link: joinLink(await people.resetLink(db, v, s(f, "id"))), done: "Send them this link to choose a new password. It works once, for 1 hour." }));
+export const cancelInvite = async (_: FormState, f: FormData) => act(async (db, v) => { await people.cancelInvite(db, v, s(f, "id")); return { done: "Invitation cancelled." }; });
+export const switchAccount = async (_: FormState, f: FormData) => act(async (db, v) => { const on = s(f, "on") === "1"; await people.setEnabled(db, v, s(f, "id"), on); return { done: on ? "Account switched on." : "Account switched off and signed out everywhere." }; });
+export const signOutOthers = async () => act(async (db, v) => {
+  const now = await auth().api.getSession({ headers: await headers() });
+  await people.endSessions(db, v.userId, now?.session.id); return { done: "Signed out everywhere else." };
+});
+export const changePassword = async (_: FormState, f: FormData) => act(async (db, v) => {
+  const now = await auth().api.getSession({ headers: await headers() });
+  if (!now || isLockedDemo(now.user.email)) throw new Refused("This is a shared demo account, so its password cannot be changed.");
+  const next = people.newPassword.parse(plain(f));
+  const attempt = await people.startAttempt(db, now.user.email, "change-password");
+  try { await auth().api.changePassword({ headers: await headers(), body: { currentPassword: s(f, "current"), newPassword: next.password } }); }
+  catch (e) { if (isAPIError(e)) throw new Refused("Your current password is not right."); throw e; }
+  await people.endSessions(db, v.userId, now.session.id);
+  await attempt.succeeded(); await people.note(db, v.userId, "account.password_changed", `${v.name} changed their password`);
+  return { done: "Password changed. Other devices are signed out." };
+});
+export async function acceptLink(_: FormState, f: FormData): Promise<FormState> {
+  let email: string;
+  try { email = await people.accept(getDb(), s(f, "token"), plain(f)); } catch (e) {
+    if (e instanceof ZodError) return { error: e.issues[0].message, fields: Object.fromEntries(e.issues.map((i) => [i.path.join("."), i.message]).reverse()), n: Date.now() };
+    if (e instanceof Refused) return { error: e.message, n: Date.now() };
+    console.error(e); return { error: "That did not save. Please try again.", n: Date.now() };
+  }
+  await auth().api.signInEmail({ headers: await headers(), body: { email, password: s(f, "password") } });
+  redirect("/");
 }
 
 export const createOrganisation = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `${(await svc.createOrganisation(db, v, plain(f))).name} now has a profile.` }));

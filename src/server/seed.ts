@@ -39,7 +39,7 @@ export async function seed(db: Db, passwordHash: string) {
   const org = (n: string) => orgs.find((o) => o.name === n)!.id;
   for (const a of demoAccounts) {
     const id = randomUUID();
-    await db.insert(s.user).values({ id, name: a.name, email: a.email, emailVerified: true, role: a.role, orgId: a.org ? org(a.org) : null });
+    await db.insert(s.user).values({ id, name: a.name, email: a.email, emailVerified: true, role: a.role, orgId: a.org ? org(a.org) : null, isAdmin: a.role === "prudent" });
     await db.insert(s.account).values({ id: randomUUID(), accountId: id, providerId: "credential", userId: id, password: passwordHash });
   }
   const [desk] = await db.select().from(s.user).where(eq(s.user.email, "desk@prudent.example"));

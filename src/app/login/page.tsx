@@ -30,6 +30,7 @@ export default async function Login() {
             <Field label="Email" name="email" type="email" autoComplete="username" />
             <Field label="Password" name="password" type="password" autoComplete="current-password" />
           </ActionForm>
+          <p className="small soft">Forgotten your password? Ask your Prudent contact for a new link.</p>
           {process.env.SHOW_DEMO_LOGINS === "1" && <DemoPicker accounts={demoAccounts.map(({ email, label, note }) => ({ email, label, note }))} />}
         </div>
       </section>

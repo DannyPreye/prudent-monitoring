@@ -42,10 +42,14 @@ export const user = pgTable("user", {
   image: text("image"),
   role: role("role").notNull(),
   orgId: uuid("org_id").references(() => organisations.id),
+  /** Prudent staff who may manage accounts. */
+  isAdmin: boolean("is_admin").notNull().default(false),
+  disabledAt: at("disabled_at"),
   createdAt: at("created_at").notNull().defaultNow(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 }, (t) => [
   check("client_users_have_an_org", sql`(${t.role} = 'prudent') = (${t.orgId} is null)`),
+  check("only_staff_are_admins", sql`not ${t.isAdmin} or ${t.role} = 'prudent'`),
 ]);
 export const session = pgTable("session", {
   id: text("id").primaryKey(),
@@ -80,6 +84,29 @@ export const verification = pgTable("verification", {
   createdAt: at("created_at").notNull().defaultNow(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 });
+
+/** One-time links for joining or for setting a new password. Only a hash of the link is kept. */
+export const accessLinks = pgTable("access_links", {
+  id: id(),
+  tokenHash: text("token_hash").notNull().unique(),
+  purpose: text("purpose", { enum: ["join", "reset"] }).notNull(),
+  email: text("email").notNull(),
+  name: text("name").notNull(),
+  role: role("role").notNull(),
+  orgId: uuid("org_id").references(() => organisations.id),
+  isAdmin: boolean("is_admin").notNull().default(false),
+  userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+  createdBy: text("created_by").notNull().references(() => user.id),
+  createdAt: at("created_at").notNull().defaultNow(),
+  expiresAt: at("expires_at").notNull(),
+  usedAt: at("used_at"),
+}, (t) => [index("link_email").on(t.email)]);
+/** Failed sign-ins. Kept in the database so the limit holds across servers. */
+export const signInAttempts = pgTable("sign_in_attempts", {
+  id: id(),
+  key: text("key").notNull(),
+  at: at("at").notNull().defaultNow(),
+}, (t) => [index("attempt_key").on(t.key, t.at)]);
 
 /* ---- Market ---- */
 export const commodities = pgTable("commodities", {

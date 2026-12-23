@@ -28,15 +28,16 @@ a:hover { text-decoration-color: currentColor; }
 
 /* Frame */
 .top { background: var(--ink); color: #fff; }
-.top-in { max-width: 1180px; margin: auto; padding: 0 1.25rem; display: flex; align-items: center; gap: .25rem 2rem; flex-wrap: wrap; min-height: 60px; }
+.top-in { display: flex; align-items: center; gap: .25rem 2rem; flex-wrap: wrap; min-height: 60px; }
 .brand { display: flex; align-items: center; gap: .6rem; font-weight: 680; font-stretch: 115%; text-decoration: none; min-height: 44px; }
 .nav { display: flex; gap: 1.5rem; flex: 1; overflow-x: auto; }
 .nav a { text-decoration: none; color: #c4d0cb; min-height: 44px; display: inline-flex; align-items: center; border-block: 3px solid transparent; white-space: nowrap; }
 .nav a:hover { color: #fff; } .nav a[aria-current] { color: #fff; border-bottom-color: var(--tag); }
-@media (max-width: 719px) { .nav { order: 3; flex: 1 0 100%; } .who { margin-left: auto; } }
+@media (max-width: 719px) { .nav { order: 3; flex: 1 0 100%; gap: 1rem; } .who { margin-left: auto; } }
 .who { display: flex; align-items: center; gap: 1rem; font-size: .875rem; color: #c4d0cb; }
+.who a { min-height: 44px; display: inline-flex; align-items: center; }
 .who button { color: #fff; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; cursor: pointer; }
-.page { max-width: 1180px; margin: auto; padding: 2.25rem 1.25rem 5rem; }
+.page { padding-block: 2.25rem 5rem; }
 .head { display: flex; justify-content: space-between; align-items: end; gap: 1.25rem 2rem; flex-wrap: wrap; margin-bottom: 1.75rem; }
 .head p { color: var(--soft); margin-top: .5rem; font-size: 1.0625rem; }
 .sheet { background: var(--sheet); padding: 1.5rem; border-top: 4px solid var(--ink); }

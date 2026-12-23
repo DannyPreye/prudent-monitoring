@@ -15,7 +15,7 @@ export async function world() {
   await seed(db, "not-a-real-hash");
   const viewer = async (email: string): Promise<Viewer> => {
     const [u] = await db.select().from(s.user).where(eq(s.user.email, email));
-    return { userId: u.id, name: u.name, role: u.role, orgId: u.orgId };
+    return { userId: u.id, name: u.name, role: u.role, orgId: u.orgId, isAdmin: u.isAdmin };
   };
   return { db, desk: await viewer("desk@prudent.example"), a: await viewer("team@investor-a.example"), b: await viewer("team@investor-b.example"), alpha: await viewer("office@alpha.example"), horizon: await viewer("office@horizon.example") };
 }

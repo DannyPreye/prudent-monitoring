@@ -2,7 +2,7 @@ import { and, eq, exists, isNull, sql, type SQL } from "drizzle-orm";
 import { getDb, type Db } from "@/db";
 import { mandates, transactions } from "@/db/schema";
 
-export type Viewer = { userId: string; name: string; role: "prudent" | "investor" | "investee"; orgId: string | null };
+export type Viewer = { userId: string; name: string; role: "prudent" | "investor" | "investee"; orgId: string | null; isAdmin?: boolean };
 
 export class NotAllowed extends Error {}
 /** Shown to the user as-is. */
@@ -21,6 +21,10 @@ export function visibleTo(viewer: Viewer, db: Db = getDb()): SQL {
       eq(mandates.transactionId, transactions.id), eq(mandates.investorId, viewer.orgId), isNull(mandates.endedAt),
     )),
   );
+}
+
+export function assertAdmin(viewer: Viewer) {
+  if (viewer.role !== "prudent" || !viewer.isAdmin) throw new NotAllowed("Only a Prudent admin can manage accounts.");
 }
 
 export function assertPrudent(viewer: Viewer) {
