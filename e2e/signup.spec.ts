@@ -5,8 +5,13 @@ test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", 
   await page.setViewportSize({ width: 360, height: 780 });
   const email = `bola-${Date.now()}@farm.example`, first = "copper lantern river", second = "window basket orange", farm = `Bola Farms ${Date.now()}`;
   await page.goto("/"); await expect(page).toHaveURL(/login/); await page.getByRole("link", { name: "Create an account" }).click(); await page.waitForURL(/signup/);
-  await page.getByLabel("Your name").fill("Bola Ade"); await page.getByLabel("Work email").fill(email); await page.getByLabel("Password").fill("short"); await page.getByRole("button", { name: "Create account" }).click(); await expect(page.getByText(/Use at least 12/).first()).toBeVisible();
-  await page.getByLabel("Password").fill(first); await page.getByRole("button", { name: "Create account" }).click(); await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible(); await fits(page);
+  await page.getByLabel("Your name").fill("Bola Ade"); await page.getByLabel("Work email").fill(email); await page.getByLabel("Password", { exact: true }).fill("short"); await page.getByRole("button", { name: "Create account" }).click(); await expect(page.getByText(/Use at least 12/).first()).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill(first); await page.getByLabel("Confirm password", { exact: true }).fill("copper lantern rivet"); await page.getByRole("button", { name: "Create account" }).click(); await expect(page.getByText("The two passwords do not match.").first()).toBeVisible();
+  const pass = page.getByLabel("Password", { exact: true }), confirm = page.getByLabel("Confirm password", { exact: true });
+  for (const [typed, says] of [["short", "Too short."], ["password1234", "Too easy to guess."], ["Bola Ade 2026!", "Too easy to guess."], ["copper lantern river", "Strong."]]) { await pass.fill(typed); await expect(page.getByText(says)).toBeVisible(); }
+  await page.getByRole("button", { name: "Show password", exact: true }).click(); await expect(pass).toHaveAttribute("type", "text"); await expect(pass).toHaveValue(first); await expect(confirm).toHaveAttribute("type", "password"); await fits(page);
+  await page.getByRole("button", { name: "Hide password", exact: true }).click(); await expect(pass).toHaveAttribute("type", "password"); await page.getByRole("button", { name: "Show confirm password" }).click(); await expect(confirm).toHaveAttribute("type", "text");
+  await confirm.fill(first); await page.getByRole("button", { name: "Create account" }).click(); await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible(); await fits(page);
   for (const p of ["/", "/market", "/account", "/transactions", "/people"]) { await page.goto(p); await expect(page).toHaveURL(/welcome/); }
 
   const other = await (await browser.newContext()).newPage(), verify = (await mailed(email, "Confirm your email")).url!;
@@ -26,7 +31,7 @@ test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", 
 
   await page.getByRole("button", { name: "Sign out" }).click(); await expect(page).toHaveURL(/login/); await page.goto("/"); await expect(page).toHaveURL(/login/);
   await page.getByRole("link", { name: "Forgot your password?" }).click(); await page.waitForURL(/forgot/); await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible(); await page.getByLabel("Email").fill(email); await page.getByRole("button", { name: "Send me a link" }).click(); await expect(page.getByText("a link is on its way")).toBeVisible();
-  await page.goto((await mailed(email, "Choose a new password")).url!); await page.getByLabel("Password", { exact: true }).fill(second); await page.getByLabel("Password again").fill(second); await page.getByRole("button", { name: "Save new password" }).click(); await expect(page.getByRole("heading", { name: "You are ready to go" })).toBeVisible(); await mailed(email, "Your password was changed");
+  await page.goto((await mailed(email, "Choose a new password")).url!); await page.getByLabel("Password", { exact: true }).fill(second); await page.getByLabel("Confirm password", { exact: true }).fill(second); await page.getByRole("button", { name: "Save new password" }).click(); await expect(page.getByRole("heading", { name: "You are ready to go" })).toBeVisible(); await mailed(email, "Your password was changed");
   await page.getByRole("button", { name: "Sign out" }).click(); await expect(page).toHaveURL(/login/); await signIn(page, email, first); await expect(page.getByText("do not match an account")).toBeVisible(); await signIn(page, email, second); await page.waitForURL("/");
 });
 

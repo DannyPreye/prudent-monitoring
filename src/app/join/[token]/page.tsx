@@ -3,7 +3,7 @@ import { ActionForm, Field } from "@/components/form";
 import { Logo } from "@/components/marks";
 import { getDb } from "@/db";
 import { acceptLink } from "@/server/actions";
-import { MIN_PASSWORD, readLink } from "@/server/people";
+import { readLink } from "@/server/people";
 
 export const metadata = { title: "Choose your password" };
 export default async function Join({ params }: { params: Promise<{ token: string }> }) {
@@ -16,7 +16,7 @@ export default async function Join({ params }: { params: Promise<{ token: string
         <p className="soft" style={{ margin: ".7rem 0 1.4rem" }}>{link.purpose === "join" ? `You are joining ${link.org ?? "the Prudent team"} as ${link.email}.` : `For ${link.email}. You will be signed out on every other device.`}</p>
         <ActionForm action={acceptLink} submit={link.purpose === "join" ? "Create my account" : "Save new password"}>
           <input type="hidden" name="token" value={token} /><input type="hidden" name="username" autoComplete="username" value={link.email} readOnly />
-          <Field label="Password" name="password" type="password" autoComplete="new-password" hint={`At least ${MIN_PASSWORD} characters. A few unrelated words work well.`} /><Field label="Password again" name="again" type="password" autoComplete="new-password" />
+          <Field label="Password" name="password" type="password" autoComplete="new-password" meter /><Field label="Confirm password" name="again" type="password" autoComplete="new-password" />
         </ActionForm></> : <><h1>This link no longer works</h1><p className="soft" style={{ margin: ".7rem 0 1.3rem" }}>It has expired or was already used. Ask your Prudent contact for a new one.</p><Link className="btn" href="/login">Go to sign in</Link></>}
       </div>
     </main>

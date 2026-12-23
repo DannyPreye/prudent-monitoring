@@ -4,6 +4,7 @@ import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
+import { ownWords, strength } from "@/lib/password";
 import { assertAdmin, assertPrudent, Refused, type Viewer } from "./access";
 import { limit, note, passwordRule } from "./people";
 
@@ -11,7 +12,9 @@ const signUpInput = z.object({
   name: z.string().trim().min(1, "Enter your name.").max(120, "That name is too long."),
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email.")),
   password: passwordRule,
-});
+  again: z.string("Enter the password again."),
+}).refine((v) => v.password === v.again, { path: ["again"], message: "The two passwords do not match.", when: ({ value }) => !!(value as { password?: unknown }).password })
+  .refine((v) => strength(v.password, ownWords(v.name, v.email)).level > 0, { path: ["password"], message: "That is too easy to guess. Leave out your own name and email." });
 const sideInput = z.object({ side: z.enum(["investor", "investee"], "Choose the one that fits you.") });
 const businessInput = z.object({
   business: z.string().trim().min(2, "Enter the name of your business.").max(120, "That name is too long."),

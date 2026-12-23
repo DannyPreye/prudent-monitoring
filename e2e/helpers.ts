@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { demoAccounts } from "../src/server/demo";
 
-export const signIn = async (page: Page, email: string, password: string) => { await page.goto("/login"); await page.getByLabel("Email").fill(email); await page.getByLabel("Password").fill(password); await page.getByRole("button", { name: "Sign in", exact: true }).click(); };
+export const signIn = async (page: Page, email: string, password: string) => { await page.goto("/login"); await page.getByLabel("Email").fill(email); await page.getByLabel("Password", { exact: true }).fill(password); await page.getByRole("button", { name: "Sign in", exact: true }).click(); };
 /** Signs in as a sample account, with its real email and password. */
 export const as = async (page: Page, who: string) => {
   const a = demoAccounts.find((x) => x.name === who || (who === "Prudent" && x.role === "prudent"))!;

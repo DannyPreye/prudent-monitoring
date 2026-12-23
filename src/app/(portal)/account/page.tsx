@@ -5,7 +5,7 @@ import { when } from "@/lib/format";
 import { changePassword, signOutOthers } from "@/server/actions";
 import { auth, requireViewer } from "@/server/auth";
 import { isLockedDemo } from "@/server/demo";
-import { listSessions, MIN_PASSWORD } from "@/server/people";
+import { listSessions } from "@/server/people";
 
 export const metadata = { title: "Your account" };
 const device = (ua: string | null) => {
@@ -22,7 +22,7 @@ export default async function Account() {
     <>
       <div className="head"><div><h1>Your account</h1><p>{v.name}, {now.user.email}</p></div></div>
       <div className="split">
-        <section className="sheet"><h2>Change your password</h2>{demo ? <p className="empty">This is a shared demo account, so its password cannot be changed.</p> : <ActionForm action={changePassword} submit="Change password" reset><Field label="Current password" name="current" type="password" autoComplete="current-password" /><Field label="New password" name="password" type="password" autoComplete="new-password" hint={`At least ${MIN_PASSWORD} characters`} /><Field label="New password again" name="again" type="password" autoComplete="new-password" /></ActionForm>}</section>
+        <section className="sheet"><h2>Change your password</h2>{demo ? <p className="empty">This is a shared demo account, so its password cannot be changed.</p> : <ActionForm action={changePassword} submit="Change password" reset><Field label="Current password" name="current" type="password" autoComplete="current-password" /><Field label="New password" name="password" type="password" autoComplete="new-password" meter /><Field label="Confirm new password" name="again" type="password" autoComplete="new-password" /></ActionForm>}</section>
         <section className="sheet"><h2>Where you are signed in</h2><div className="rows">{sessions.map((x) => <div key={x.id}><b>{device(x.userAgent)}</b><p className="small soft">{x.id === now.session.id ? "This device" : `Signed in ${when(x.createdAt)}`}</p></div>)}</div>{sessions.length > 1 && !demo && <div style={{ marginTop: "1.25rem" }}><ActionForm action={signOutOthers} submit="Sign out everywhere else" quiet slim /></div>}</section>
       </div>
     </>

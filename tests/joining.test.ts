@@ -13,7 +13,7 @@ const password = "copper lantern river", again = password;
 let w: Awaited<ReturnType<typeof world>>;
 beforeEach(async () => { w = await world(); vi.setSystemTime(new Date("2026-12-23T12:00:00Z")); });
 const who = async (id: string) => (await w.db.select().from(s.user).where(eq(s.user.id, id)))[0];
-const signUp = (extra = {}, from = "1.1.1.1") => joining.signUp(w.db, from, { name: "Bola Ade", email: "bola@example.com", password, ...extra });
+const signUp = (extra = {}, from = "1.1.1.1") => joining.signUp(w.db, from, { name: "Bola Ade", email: "bola@example.com", password, again, ...extra });
 const business = async (side: string, name = "Bola Farms", email = "bola@example.com") => { const { id } = await signUp({ email }); await joining.chooseSide(w.db, id, { side }); await joining.saveBusiness(w.db, id, { business: name, sector: "Sesame", location: "Kano" }); return who(id); };
 
 describe("signing up", () => {
@@ -22,7 +22,7 @@ describe("signing up", () => {
     expect(await who(id)).toMatchObject({ role: null, orgId: null, isAdmin: false, onboardedAt: null, emailVerified: false });
   });
   it("refuses a used email, a weak password and too many tries", async () => {
-    await signUp(); await expect(signUp({ email: "BOLA@example.com" })).rejects.toThrow("already has an account"); await expect(signUp({ email: "x@example.com", password: "short" })).rejects.toThrow("at least 12");
+    await signUp(); await expect(signUp({ email: "BOLA@example.com" })).rejects.toThrow("already has an account"); await expect(signUp({ email: "x@example.com", password: "short" })).rejects.toThrow("at least 12"); await expect(signUp({ email: "x@example.com", again: "something else here" })).rejects.toThrow("do not match"); await expect(signUp({ email: "x@example.com", again: undefined })).rejects.toThrow("again"); await expect(signUp({ email: "x@example.com", password: "Bola Ade 2026!", again: "Bola Ade 2026!" })).rejects.toThrow("your own name");
     for (let i = 0; i < 10; i++) await signUp({ email: `n${i}@example.com` }, "9.9.9.9"); await expect(signUp({ email: "last@example.com" }, "9.9.9.9")).rejects.toThrow("Too many");
   });
   it("cannot choose Prudent, skip a step or do a step twice", async () => {

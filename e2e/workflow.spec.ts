@@ -44,10 +44,10 @@ test("the brief's workflow, through all three portals", async ({ page }) => {
 
 test("signed-out visitors reach nothing, and wrong passwords are refused", async ({ page }) => {
   for (const p of ["/", "/welcome", "/transactions", "/market", "/profiles", "/people", "/account"]) { await page.goto(p); await expect(page).toHaveURL(/login/); }
-  await page.goto("/login"); await expect(page.getByText(/look around/i)).toHaveCount(0); await expect(page.getByRole("button")).toHaveCount(1);
+  await page.goto("/login"); await expect(page.getByText(/look around/i)).toHaveCount(0); await expect(page.getByRole("button")).toHaveCount(2);
   expect((await page.request.get("/api/cron/prices")).status()).toBe(404);
   expect((await page.request.post("/api/auth/sign-up/email", { data: { email: "x@x.example", password: "long-enough-password", name: "x", role: "prudent" } })).ok()).toBe(false);
-  await page.getByLabel("Email").fill("desk@prudent.example"); await page.getByLabel("Password").fill("wrong-password"); await page.getByRole("button", { name: "Sign in", exact: true }).click(); await expect(page.getByText("do not match an account")).toBeVisible();
+  await page.getByLabel("Email").fill("desk@prudent.example"); await page.getByLabel("Password", { exact: true }).fill("wrong-password"); await page.getByRole("button", { name: "Sign in", exact: true }).click(); await expect(page.getByText("do not match an account")).toBeVisible();
 });
 
 test("no screen scrolls sideways on a phone", async ({ page }) => {

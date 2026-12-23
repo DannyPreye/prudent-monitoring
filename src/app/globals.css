@@ -65,6 +65,9 @@ textarea { min-height: 7.5rem; line-height: 1.5; resize: vertical; }
 [aria-invalid=true] { border-color: var(--risk) !important; }
 input[type=file] { width: 100%; padding: .75rem; border: 1.5px dashed var(--edge); background: var(--wash); font-size: .875rem; }
 input[type=checkbox], input[type=radio] { width: 20px; height: 20px; accent-color: var(--verified); flex: none; margin-top: 2px; }
+.secret { position: relative; } .secret input { padding-right: 3.25rem !important; } .secret input::-ms-reveal { display: none; }
+.secret button { position: absolute; inset: 0 0 0 auto; width: 3rem; display: grid; place-items: center; color: var(--soft); cursor: pointer; } .secret button:hover { color: var(--ink); }
+.strength { margin-top: .5rem; } .strength .steps i { height: 10px; transition: background .15s; } .strength[data-level="0"] .hint b { color: var(--risk); } .strength:is([data-level="2"], [data-level="3"]) .hint b { color: var(--verified); }
 .check { display: flex; gap: .7rem; padding: .55rem 0; cursor: pointer; }
 .grid2 { display: grid; gap: 1.1rem; } @media (min-width: 620px) { .grid2 { grid-template-columns: 1fr 1fr; } .grid2 > .wide { grid-column: 1 / -1; } }
 .form { display: grid; gap: 1.1rem; } .form > .btn { justify-self: start; }

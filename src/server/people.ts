@@ -5,9 +5,9 @@ import { z } from "zod";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { assertAdmin, Refused, type Viewer } from "./access";
+import { MAX_PASSWORD, MIN_PASSWORD, strength } from "@/lib/password";
 import { isLockedDemo } from "./demo";
 
-export const MIN_PASSWORD = 12, MAX_PASSWORD = 128;
 const JOIN_HOURS = 72, RESET_HOURS = 1;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const later = (hours: number) => new Date(Date.now() + hours * 3_600_000);
@@ -15,7 +15,7 @@ type Writer = Pick<Db, "insert">;
 export const note = (db: Writer, actorId: string | null, action: string, summary: string) => db.insert(s.auditLog).values({ actorId, action, summary, internal: true });
 
 export const passwordRule = z.string().min(MIN_PASSWORD, `Use at least ${MIN_PASSWORD} characters. A few unrelated words work well.`).max(MAX_PASSWORD, "That password is too long.")
-    .refine((p) => new Set(p.toLowerCase()).size >= 5, "That is too easy to guess. Mix in different characters.");
+    .refine((p) => p.length < MIN_PASSWORD || strength(p).level > 0, "That is too easy to guess. Avoid common words and runs like 1234.");
 export const newPassword = z.object({
   password: passwordRule,
   again: z.string(),
