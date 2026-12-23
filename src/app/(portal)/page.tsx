@@ -4,12 +4,12 @@ import { getDb } from "@/db";
 import { day, naira, plural, today } from "@/lib/format";
 import type { Viewer } from "@/server/access";
 import { requireViewer } from "@/server/auth";
-import { getDesk, listTransactions, type TransactionSummary } from "@/server/queries";
+import { getDesk, getOwnBusiness, listOrganisations, listTransactions, type TransactionSummary } from "@/server/queries";
 
 export default async function Home() {
   const v = await requireViewer();
   const list = await listTransactions(getDb(), v);
-  return v.role === "prudent" ? <Desk list={list} /> : v.role === "investor" ? <Capital list={list} /> : <Business list={list} viewer={v} />;
+  return v.role === "prudent" ? <Desk list={list} /> : v.role === "investor" ? <Capital list={list} viewer={v} /> : <Business list={list} viewer={v} />;
 }
 const sum = (l: TransactionSummary[], k: "principal" | "repaid" | "outstanding") => l.reduce((n, t) => n + t[k], 0);
 const worst = (l: TransactionSummary[]) => l.flatMap((t) => t.alerts.map((a) => ({ a, t }))).sort((x, y) => ["critical", "high", "watch"].indexOf(x.a.severity) - ["critical", "high", "watch"].indexOf(y.a.severity));
@@ -29,8 +29,8 @@ function Risks({ list, title }: { list: TransactionSummary[]; title: string }) {
 }
 
 async function Desk({ list }: { list: TransactionSummary[] }) {
-  const { pending, alerts } = await getDesk(getDb());
-  const jobs = alerts.length + pending.length;
+  const [{ pending, alerts }, orgs] = await Promise.all([getDesk(getDb()), listOrganisations(getDb())]);
+  const joined = orgs.filter((o) => !o.checkedAt), jobs = alerts.length + joined.length + pending.length;
   const upcoming = list.flatMap((t) => t.milestones.filter((m) => !m.done).map((m) => ({ m, t }))).sort((a, b) => a.m.dueOn.localeCompare(b.m.dueOn)).slice(0, 6);
   return (
     <>
@@ -39,8 +39,9 @@ async function Desk({ list }: { list: TransactionSummary[] }) {
         <section className="sheet"><h2>Next actions</h2>
           {jobs ? <div className="rows">
             {alerts.map(({ a, ref, owner }) => <div key={a.id} className="between" style={{ alignItems: "center" }}><div className="alert"><h3>{a.title}</h3><p className="small soft">{owner}, {ref}. Neither party has a recommendation yet.</p></div><Link className="btn slim" href={`/transactions/${a.transactionId}#risks`}>Recommend an action</Link></div>)}
+            {joined.map((o) => <div key={o.id} className="between" style={{ alignItems: "center" }}><div><h3>{o.name}</h3><p className="small soft">New {o.kind}, signed up {day(o.createdAt)}</p></div><Link className="btn slim quiet" href="/profiles#new">Check the business</Link></div>)}
             {pending.map((r) => <div key={r.id} className="between" style={{ alignItems: "center" }}><div><h3>{r.title}{r.version > 1 ? `, version ${r.version}` : ""}</h3><p className="small soft" style={{ marginTop: ".25rem" }}><ReportTag status={r.status} /> {r.owner}, visited {day(r.visitedOn)}</p></div><Link className="btn slim quiet" href={`/transactions/${r.transactionId}/reports/${r.id}`}>{r.status === "draft" ? "Check and verify" : "Publish"}</Link></div>)}
-          </div> : <p className="empty">New drafts and alerts will appear here.</p>}
+          </div> : <p className="empty">New sign-ups, drafts and alerts will appear here.</p>}
         </section>
         <section className="sheet"><h2>Milestones ahead</h2>
           {upcoming.length ? <ol className="time">{upcoming.map(({ m, t }) => <li key={m.id} className={m.dueOn < today() ? "gap" : ""}><div><Link className="link" href={`/transactions/${t.id}`}>{m.title}</Link><p className="small soft">{t.owner.name}, {m.dueOn < today() ? "was due" : "due"} {day(m.dueOn)}</p></div></li>)}</ol> : <p className="empty">No milestones are waiting.</p>}
@@ -50,8 +51,8 @@ async function Desk({ list }: { list: TransactionSummary[] }) {
   );
 }
 
-function Capital({ list }: { list: TransactionSummary[] }) {
-  if (!list.length) return <Nothing text="Transactions appear here once Prudent links them to your investment agreement." />;
+function Capital({ list, viewer }: { list: TransactionSummary[]; viewer: Viewer }) {
+  if (!list.length) return <Waiting viewer={viewer} next="Prudent links your first investment" detail="You will see where your money is and what has been counted" />;
   const top = Math.max(...list.map((t) => t.principal)), flagged = list.filter((t) => t.alerts.length).length;
   return (
     <>
@@ -75,11 +76,11 @@ function Capital({ list }: { list: TransactionSummary[] }) {
 }
 
 function Business({ list, viewer }: { list: TransactionSummary[]; viewer: Viewer }) {
-  if (!list.length) return <Nothing text="Prudent opens and keeps your transaction records. They will appear here." />;
+  if (!list.length) return <Waiting viewer={viewer} next="Prudent opens your first transaction" detail="You will see your goods, repayments and milestones" />;
   const investors = [...new Map(list.flatMap((t) => t.investors.filter((i) => !i.endedAt)).map((i) => [i.investorId, i.name])).values()];
   return (
     <>
-      <div className="head"><div><h1>{sum(list, "outstanding") ? `You have ${naira(sum(list, "outstanding"))} left to repay` : "You have repaid everything"}</h1><p>These records belong to {viewer.name}. Prudent checks and maintains them for you. {investors.length ? `${investors.join(" and ")} can see them.` : "No investor can see them now."}</p></div></div>
+      <div className="head"><div><h1>{sum(list, "outstanding") ? `You have ${naira(sum(list, "outstanding"))} left to repay` : "You have repaid everything"}</h1><p>These records belong to {list[0].owner.name}. Prudent checks and maintains them for you. {investors.length ? `${investors.join(" and ")} can see them.` : "No investor can see them now."}</p></div></div>
       <div className="split">
         <div>{list.map((t) => <section key={t.id} className="sheet"><div className="between" style={{ marginBottom: "1.4rem" }}><div><h2>{t.title}</h2><p className="small soft">{t.ref}, ends {day(t.endsOn)}</p></div><Link className="btn quiet slim" href={`/transactions/${t.id}`}>Open the record</Link></div><div className="stack"><VolumeMeasure t={t} big /><MoneyMeasure t={t} owes /><StepsMeasure milestones={t.milestones} /></div><div style={{ marginTop: "1.5rem" }}><Key /></div></section>)}</div>
         <Risks list={list} title="Risks to fix" />
@@ -87,4 +88,19 @@ function Business({ list, viewer }: { list: TransactionSummary[]; viewer: Viewer
     </>
   );
 }
-const Nothing = ({ text }: { text: string }) => <div className="sheet"><h1>Nothing here yet</h1><p className="soft" style={{ marginTop: ".6rem" }}>{text}</p></div>;
+async function Waiting({ viewer, next, detail }: { viewer: Viewer; next: string; detail: string }) {
+  const org = await getOwnBusiness(getDb(), viewer), checked = !!org?.checkedAt;
+  return (
+    <>
+      <div className="head"><div><h1>{checked ? "You are ready to go" : "You are signed up"}</h1><p>{checked ? `Prudent has confirmed ${org!.name}. There is nothing you need to do.` : `Prudent is checking ${org?.name ?? "your business"}. There is nothing you need to do.`}</p></div></div>
+      <div className="split">
+        <section className="sheet"><h2>What happens next</h2><ol className="time">
+          <li className="solid"><div>You set up your account<p className="small soft">Done</p></div></li>
+          <li className={checked ? "solid" : ""}><div>Prudent checks your business<p className="small soft">{checked ? "Done" : `They will use the email you signed up with if they need anything`}</p></div></li>
+          <li><div>{next}<p className="small soft">{detail}</p></div></li>
+        </ol></section>
+        <section className="sheet"><h2>While you wait</h2><p>See today’s prices for the commodities Prudent follows.</p><p style={{ marginTop: "1rem" }}><Link className="btn quiet" href="/market">See prices</Link></p></section>
+      </div>
+    </>
+  );
+}

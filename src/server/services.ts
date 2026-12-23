@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, max, ne, sql } from "drizzle-orm";
+import { isNotNull, and, asc, desc, eq, gte, inArray, max, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
@@ -81,10 +81,10 @@ export function sniff(b: Buffer): string | null {
 export async function createOrganisation(db: Db, v: Viewer, raw: unknown) {
   assertPrudent(v);
   const input = organisationInput.parse(raw);
-  const [clash] = await db.select({ id: s.organisations.id }).from(s.organisations).where(sql`lower(${s.organisations.name}) = lower(${input.name})`);
+  const [clash] = await db.select({ id: s.organisations.id }).from(s.organisations).where(and(sql`lower(${s.organisations.name}) = lower(${input.name})`, isNotNull(s.organisations.checkedAt)));
   if (clash) throw new Refused(`${input.name} already has a profile.`);
   return db.transaction(async (tx) => {
-    const [org] = await tx.insert(s.organisations).values(input).returning();
+    const [org] = await tx.insert(s.organisations).values({ ...input, checkedAt: new Date() }).returning();
     await log(tx, v, null, "profile.created", `Created the ${input.kind} profile ${input.name}`, { internal: true });
     return org;
   });
@@ -96,7 +96,7 @@ export async function updateOrganisation(db: Db, v: Viewer, id: string, raw: unk
   return db.transaction(async (tx) => {
     const [before] = await tx.select().from(s.organisations).where(eq(s.organisations.id, id)).for("update");
     if (!before) throw new Refused("That profile no longer exists.");
-    const [clash] = await tx.select({ id: s.organisations.id }).from(s.organisations).where(and(sql`lower(${s.organisations.name}) = lower(${input.name})`, ne(s.organisations.id, id)));
+    const [clash] = await tx.select({ id: s.organisations.id }).from(s.organisations).where(and(sql`lower(${s.organisations.name}) = lower(${input.name})`, ne(s.organisations.id, id), isNotNull(s.organisations.checkedAt)));
     if (clash) throw new Refused(`${input.name} already has a profile.`);
     await tx.update(s.organisations).set({ name: input.name, sector: input.sector ?? null, location: input.location ?? null, contactName: input.contactName ?? null, contactEmail: input.contactEmail ?? null }).where(eq(s.organisations.id, id));
     await log(tx, v, null, "profile.updated", `Updated the profile of ${input.name}`, { internal: true, data: { before } });
@@ -112,6 +112,7 @@ export async function createTransaction(db: Db, v: Viewer, raw: unknown) {
     const owner = orgs.find((o) => o.id === input.ownerId && o.kind === "investee");
     const investor = orgs.find((o) => o.id === investorId && o.kind === "investor");
     if (!owner || !investor) throw new Refused("Choose an investee and an investor from the list.");
+    if (!owner.checkedAt || !investor.checkedAt) throw new Refused("Check the new business under Profiles before you use it.");
     await tx.execute(sql`select pg_advisory_xact_lock(7301)`);
     const [{ last }] = await tx.select({ last: max(s.transactions.ref) }).from(s.transactions);
     const ref = `PM-${String(Number(last?.slice(3) ?? 0) + 1).padStart(4, "0")}`;

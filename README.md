@@ -19,7 +19,7 @@ Checks: `pnpm typecheck`, `pnpm test`, and `pnpm build && pnpm test:e2e` (first 
 
 ## Accounts
 
-All use `DEMO_PASSWORD`. The sign-in page also offers one-click access when `SHOW_DEMO_LOGINS=1`.
+All use `DEMO_PASSWORD`. Sign in with the email and password; there is no other way in.
 
 | Email | Role |
 |---|---|
@@ -27,15 +27,20 @@ All use `DEMO_PASSWORD`. The sign-in page also offers one-click access when `SHO
 | team@investor-a.example, team@investor-b.example | Investors |
 | office@alpha.example, office@horizon.example, office@meridian.example | Investees |
 
-The demo Prudent account is an admin, so reviewers can invite people under **People**. While `SHOW_DEMO_LOGINS=1`, the six shared accounts cannot be switched off or have their passwords changed. Anyone using the demo can create accounts, so start with a fresh database before any real use.
+The sample Prudent account is an admin, so reviewers can check new businesses and invite people. The six sample accounts are shared, so they cannot be switched off or have their passwords changed. Set `LOCK_DEMO_ACCOUNTS=0` to retire them.
 
 ### How accounts work
 
-- Nobody can register. An admin makes a one-time link (3 days to join, 1 hour for a new password) and sends it themselves; the app does not send email.
-- Role and business come from the invitation, never from the form. Only a hash of each link is stored.
-- Five wrong passwords for one email from one address pauses sign-in for 15 minutes, with wider limits per address and per account. Counts live in the database, so they hold across servers.
-- Sessions last 12 hours and extend while in use. Switching an account off, or setting a new password, ends them at once.
-- Every account change is in the audit trail.
+- **Sign up:** create an account, confirm the email, choose investor or investee, add the business, then see how to read the dashboard. Each step is saved. No dashboard page opens until the last one is done.
+- **Nobody can sign up as Prudent or into an existing business.** A new business sees no records and cannot be used in a transaction until Prudent confirms it. If the name matches an existing one, Prudent is warned and the person signing up is not told.
+- **Invitations:** an admin can invite someone straight into a business or the Prudent team. Role and business come from the invitation, never from the form.
+- **Forgot password:** emails a link that works once, for 1 hour. The answer is the same whether or not the account exists. Sign-up does say when an email is already used.
+- **Links:** only a hash is stored. **Sessions** last 12 hours and extend while in use. A new password or a switched-off account ends them at once.
+- **Limits:** five wrong passwords for one email from one address pauses sign-in for 15 minutes. Sign-ups and emails are limited too. Counts live in the database, so they hold across servers.
+
+### Email
+
+Live, set `RESEND_API_KEY` and `EMAIL_FROM` (a sender on a domain verified with Resend). Locally, `EMAIL_OUTBOX` writes emails to a file, and `pnpm run mail` shows the latest. With neither, new people skip email confirmation, Prudent is told the address is unconfirmed, and "forgot password" says email is not set up.
 
 ## How it is built
 
@@ -84,7 +89,7 @@ Claude Code (Claude Opus) helped write the code, tests and this document, resear
 
 - Require a second person to verify. Split the Prudent role further than admin and staff.
 - Move evidence to object storage with virus scanning; the current limit is 4 MB per save.
-- Email delivery for alerts, invitations and password links, and two-factor sign-in.
+- Email or SMS for risk alerts, and two-factor sign-in.
 - One investor per transaction in the form. The data model already allows several.
 - A licensed price feed with an agreement, in place of the unofficial one.
 - Postgres row-level security as a second barrier behind the access rule.

@@ -19,10 +19,12 @@ const make = () => betterAuth({
   database: drizzleAdapter(getDb(), { provider: "pg", schema }),
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: siteUrl(),
-  // Accounts are opened by invitation. Nobody can register or choose their own role.
+  // Sign-up goes through joining.ts, which never lets anyone choose Prudent or an existing business.
   emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: MIN_PASSWORD, maxPasswordLength: MAX_PASSWORD },
   user: { additionalFields: {
-    role: { type: "string", required: true, input: false },
+    role: { type: "string", required: false, input: false },
+    joiningAs: { type: "string", required: false, input: false },
+    onboardedAt: { type: "date", required: false, input: false },
     orgId: { type: "string", required: false, input: false },
     isAdmin: { type: "boolean", required: false, input: false },
     disabledAt: { type: "date", required: false, input: false },
@@ -38,15 +40,21 @@ const make = () => betterAuth({
 let instance: ReturnType<typeof make> | undefined;
 export const auth = () => (instance ??= make());
 
-export const currentViewer = cache(async (): Promise<Viewer | null> => {
+type Person = { id: string; name: string; email: string; emailVerified: boolean; role?: Viewer["role"] | null; orgId?: string | null; joiningAs?: "investor" | "investee" | null; onboardedAt?: Date | null; isAdmin?: boolean; disabledAt?: Date | null };
+/** Anyone signed in, including people still setting up. Only the welcome pages should use this. */
+export const currentPerson = cache(async (): Promise<Person | null> => {
   const s = await auth().api.getSession({ headers: await headers() });
-  if (!s) return null;
-  const u = s.user as typeof s.user & { role: Viewer["role"]; orgId?: string | null; isAdmin?: boolean; disabledAt?: Date | null };
-  if (u.disabledAt) return null;
+  const u = s?.user as Person | undefined;
+  return u && !u.disabledAt ? u : null;
+});
+/** Someone who has finished setting up. Every dashboard page and change needs one. */
+export const currentViewer = cache(async (): Promise<Viewer | null> => {
+  const u = await currentPerson();
+  if (!u?.role || !u.onboardedAt) return null;
   return { userId: u.id, name: u.name, role: u.role, orgId: u.orgId ?? null, isAdmin: !!u.isAdmin };
 });
 export async function requireViewer() {
-  return (await currentViewer()) ?? redirect("/login");
+  return (await currentViewer()) ?? redirect((await currentPerson()) ? "/welcome" : "/login");
 }
 export async function requirePrudent() {
   const v = await requireViewer();

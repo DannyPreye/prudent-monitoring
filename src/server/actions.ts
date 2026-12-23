@@ -2,13 +2,16 @@
 import { isAPIError } from "better-auth/api";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { getDb, type Db } from "@/db";
 import { recordPrice, refreshMarket } from "@/market/refresh";
 import { NotAllowed, Refused, type Viewer } from "./access";
-import { auth, currentViewer, siteUrl } from "./auth";
-import { demoAccounts, isLockedDemo } from "./demo";
+import { auth, currentPerson, requireViewer, siteUrl } from "./auth";
+import { isLockedDemo } from "./demo";
+import * as joining from "./joining";
+import { mailReady, mails, sendMail } from "./mail";
 import * as people from "./people";
 import * as svc from "./services";
 
@@ -17,8 +20,7 @@ type Outcome = { done?: string; to?: string; link?: string };
 
 /** Signs in, runs, and turns expected failures into words. Unexpected ones are logged, not shown. */
 async function act(run: (db: Db, v: Viewer) => Promise<Outcome>): Promise<FormState> {
-  const v = await currentViewer();
-  if (!v) redirect("/login");
+  const v = await requireViewer();
   let out: Outcome;
   try { out = await run(getDb(), v); } catch (e) {
     if (e instanceof ZodError) {
@@ -36,14 +38,19 @@ async function act(run: (db: Db, v: Viewer) => Promise<Outcome>): Promise<FormSt
 const plain = (f: FormData) => Object.fromEntries([...f.entries()].filter(([k, v]) => typeof v === "string" && !k.startsWith("$")));
 const s = (f: FormData, k: string) => String(f.get(k) ?? "");
 
+const address = (h: Headers) => h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
+/** Turns expected failures on the pages outside the dashboard into words. */
+function explain(e: unknown): FormState {
+  if (e instanceof ZodError) return { error: e.issues[0].message, fields: Object.fromEntries(e.issues.map((i) => [i.path.join("."), i.message]).reverse()), n: Date.now() };
+  if (e instanceof Refused) return { error: e.message, n: Date.now() };
+  console.error(e); return { error: "That did not save. Please try again.", n: Date.now() };
+}
 export async function signIn(_: FormState, f: FormData): Promise<FormState> {
-  const demo = demoAccounts.find((a) => a.email === s(f, "demo"));
-  if (demo && process.env.SHOW_DEMO_LOGINS !== "1") return { error: "Demo sign-in is switched off." };
-  const email = demo?.email ?? s(f, "email").trim().toLowerCase(), h = await headers();
+  const email = s(f, "email").trim().toLowerCase(), h = await headers();
   try {
-    const attempt = demo ? null : await people.startAttempt(getDb(), email, h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown");
-    await auth().api.signInEmail({ headers: h, body: { email, password: demo ? process.env.DEMO_PASSWORD ?? "" : s(f, "password") } });
-    await attempt?.succeeded();
+    const attempt = await people.startAttempt(getDb(), email, address(h));
+    await auth().api.signInEmail({ headers: h, body: { email, password: s(f, "password") } });
+    await attempt.succeeded();
   } catch (e) {
     if (e instanceof Refused) return { error: e.message, n: Date.now() };
     if (isAPIError(e)) return { error: "That email and password do not match an account.", n: Date.now() };
@@ -59,7 +66,11 @@ export async function signOut() {
 
 /* ---- Accounts ---- */
 const joinLink = (token: string) => `${siteUrl()}/join/${token}`;
-export const invitePerson = async (_: FormState, f: FormData) => act(async (db, v) => ({ link: joinLink(await people.invite(db, v, plain(f))), done: `Send this link to ${s(f, "name")} yourself. It works once, for 3 days, and is not shown again.` }));
+export const invitePerson = async (_: FormState, f: FormData) => act(async (db, v) => {
+  const link = joinLink(await people.invite(db, v, plain(f))), name = s(f, "name").trim(), to = s(f, "email").trim().toLowerCase();
+  const sent = await sendMail(mails.invite(to, name, link));
+  return { link, done: sent ? `Emailed to ${to}. You can also copy the link. It works once, for 3 days, and is not shown again.` : `Send this link to ${name} yourself. It works once, for 3 days, and is not shown again.` };
+});
 export const resetAccess = async (_: FormState, f: FormData) => act(async (db, v) => ({ link: joinLink(await people.resetLink(db, v, s(f, "id"))), done: "Send them this link to choose a new password. It works once, for 1 hour." }));
 export const cancelInvite = async (_: FormState, f: FormData) => act(async (db, v) => { await people.cancelInvite(db, v, s(f, "id")); return { done: "Invitation cancelled." }; });
 export const switchAccount = async (_: FormState, f: FormData) => act(async (db, v) => { const on = s(f, "on") === "1"; await people.setEnabled(db, v, s(f, "id"), on); return { done: on ? "Account switched on." : "Account switched off and signed out everywhere." }; });
@@ -76,18 +87,71 @@ export const changePassword = async (_: FormState, f: FormData) => act(async (db
   catch (e) { if (isAPIError(e)) throw new Refused("Your current password is not right."); throw e; }
   await people.endSessions(db, v.userId, now.session.id);
   await attempt.succeeded(); await people.note(db, v.userId, "account.password_changed", `${v.name} changed their password`);
+  after(() => sendMail(mails.changed(now.user.email, v.name)));
   return { done: "Password changed. Other devices are signed out." };
 });
 export async function acceptLink(_: FormState, f: FormData): Promise<FormState> {
-  let email: string;
-  try { email = await people.accept(getDb(), s(f, "token"), plain(f)); } catch (e) {
-    if (e instanceof ZodError) return { error: e.issues[0].message, fields: Object.fromEntries(e.issues.map((i) => [i.path.join("."), i.message]).reverse()), n: Date.now() };
-    if (e instanceof Refused) return { error: e.message, n: Date.now() };
-    console.error(e); return { error: "That did not save. Please try again.", n: Date.now() };
+  let who: Awaited<ReturnType<typeof people.accept>>;
+  try { who = await people.accept(getDb(), s(f, "token"), plain(f)); } catch (e) {
+    return explain(e);
   }
+  const { email, name } = who;
+  if (who.reset) after(() => sendMail(mails.changed(email, name)));
   await auth().api.signInEmail({ headers: await headers(), body: { email, password: s(f, "password") } });
   redirect("/");
 }
+
+/* ---- Email links ---- */
+async function mailVerification(userId: string) {
+  if (!mailReady()) return false;
+  const l = await people.verification(getDb(), userId);
+  return !!l && sendMail(mails.verify(l.email, l.name, `${siteUrl()}/verify/${l.token}`));
+}
+export async function forgotPassword(_: FormState, f: FormData): Promise<FormState> {
+  if (!mailReady()) return { error: "Email is not set up here yet. Ask your Prudent contact for a new password link.", n: Date.now() };
+  const db = getDb(), email = s(f, "email").trim().toLowerCase();
+  try {
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new Refused("Enter the email you signed up with.");
+    await people.limit(db, "forgot-from", address(await headers()), 10); await people.limit(db, "forgot-to", email, 3);
+  } catch (e) { return explain(e); }
+  // Looked up after the reply, so neither the words nor the timing show whether the account exists.
+  after(async () => { const l = await people.forgot(db, email); if (l) await sendMail(mails.reset(l.email, l.name, joinLink(l.token))); });
+  return { done: `If ${email} has an account, a link is on its way. It works for 1 hour. Check your spam folder too.`, n: Date.now() };
+}
+export async function confirmEmail(_: FormState, f: FormData): Promise<FormState> {
+  try { await people.confirmEmail(getDb(), s(f, "token")); } catch (e) { return explain(e); }
+  revalidatePath("/", "layout"); redirect("/welcome");
+}
+export async function resendVerification(): Promise<FormState> {
+  const p = await currentPerson();
+  if (!p) redirect("/login");
+  try { await people.limit(getDb(), "verify-to", p.id, 3); } catch (e) { return explain(e); }
+  return (await mailVerification(p.id)) ? { done: `Sent again to ${p.email}.`, n: Date.now() } : { error: "The email could not be sent. Please try again shortly.", n: Date.now() };
+}
+
+/* ---- Signing up ---- */
+export async function signUp(_: FormState, f: FormData): Promise<FormState> {
+  const h = await headers(); let made: { id: string; email: string };
+  try { made = await joining.signUp(getDb(), address(h), plain(f)); } catch (e) { return explain(e); }
+  after(() => mailVerification(made.id));
+  await auth().api.signInEmail({ headers: h, body: { email: made.email, password: s(f, "password") } });
+  redirect("/welcome");
+}
+async function settingUp(step: (db: Db, userId: string) => Promise<unknown>, to: string): Promise<FormState> {
+  const p = await currentPerson();
+  if (!p) redirect("/login");
+  try {
+    if (mailReady() && !p.emailVerified) throw new Refused("Confirm your email first.");
+    await step(getDb(), p.id);
+  } catch (e) { return explain(e); }
+  revalidatePath("/", "layout"); redirect(to);
+}
+export const chooseSide = async (_: FormState, f: FormData) => settingUp((db, id) => joining.chooseSide(db, id, plain(f)), "/welcome");
+export const saveBusiness = async (_: FormState, f: FormData) => settingUp((db, id) => joining.saveBusiness(db, id, plain(f)), "/welcome");
+export const finishWelcome = async () => settingUp((db, id) => joining.finish(db, id), "/");
+export const confirmBusiness = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `${await joining.confirmBusiness(db, v, s(f, "id"))} is confirmed. You can use it in a transaction.` }));
+export const connectBusiness = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `Connected to ${await joining.connectBusiness(db, v, s(f, "id"))}.` }));
+export const declineBusiness = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `${await joining.declineBusiness(db, v, s(f, "id"))} was declined and its accounts switched off.` }));
 
 export const createOrganisation = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `${(await svc.createOrganisation(db, v, plain(f))).name} now has a profile.` }));
 export const updateOrganisation = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.updateOrganisation(db, v, s(f, "id"), plain(f)); return { done: "Profile updated." }; });

@@ -25,13 +25,16 @@ export const alertStatus = pgEnum("alert_status", ["open", "mitigating", "resolv
 export const organisations = pgTable("organisations", {
   id: id(),
   kind: orgKind("kind").notNull(),
-  name: text("name").notNull().unique(),
+  name: text("name").notNull(),
   sector: text("sector"),
   location: text("location"),
   contactName: text("contact_name"),
   contactEmail: text("contact_email"),
+  /** Empty until Prudent has checked a business that signed itself up. Only checked ones can be used in a transaction. */
+  checkedAt: at("checked_at"),
+  declinedAt: at("declined_at"),
   createdAt: at("created_at").notNull().defaultNow(),
-});
+}, (t) => [uniqueIndex("one_checked_profile_per_name").on(sql`lower(${t.name})`).where(sql`${t.checkedAt} is not null`)]);
 
 /* ---- Better Auth tables ---- */
 export const user = pgTable("user", {
@@ -40,16 +43,19 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
-  role: role("role").notNull(),
+  /** Empty until someone who signed up has set up their business. */
+  role: role("role"),
   orgId: uuid("org_id").references(() => organisations.id),
+  joiningAs: orgKind("joining_as"),
+  onboardedAt: at("onboarded_at"),
   /** Prudent staff who may manage accounts. */
   isAdmin: boolean("is_admin").notNull().default(false),
   disabledAt: at("disabled_at"),
   createdAt: at("created_at").notNull().defaultNow(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 }, (t) => [
-  check("client_users_have_an_org", sql`(${t.role} = 'prudent') = (${t.orgId} is null)`),
-  check("only_staff_are_admins", sql`not ${t.isAdmin} or ${t.role} = 'prudent'`),
+  check("client_users_have_an_org", sql`case when ${t.role} is null then ${t.orgId} is null else (${t.role} = 'prudent') = (${t.orgId} is null) end`),
+  check("only_staff_are_admins", sql`not ${t.isAdmin} or ${t.role} is not distinct from 'prudent'`),
 ]);
 export const session = pgTable("session", {
   id: text("id").primaryKey(),
@@ -85,14 +91,14 @@ export const verification = pgTable("verification", {
   updatedAt: at("updated_at").notNull().defaultNow(),
 });
 
-/** One-time links for joining or for setting a new password. Only a hash of the link is kept. */
+/** One-time links for joining, setting a new password or confirming an email. Only a hash of the link is kept. */
 export const accessLinks = pgTable("access_links", {
   id: id(),
   tokenHash: text("token_hash").notNull().unique(),
-  purpose: text("purpose", { enum: ["join", "reset"] }).notNull(),
+  purpose: text("purpose", { enum: ["join", "reset", "verify"] }).notNull(),
   email: text("email").notNull(),
   name: text("name").notNull(),
-  role: role("role").notNull(),
+  role: role("role"),
   orgId: uuid("org_id").references(() => organisations.id),
   isAdmin: boolean("is_admin").notNull().default(false),
   userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),

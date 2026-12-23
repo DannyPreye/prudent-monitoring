@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { as as demo, signIn } from "./helpers";
 
-const signIn = async (page: Page, email: string, password: string) => { await page.goto("/login"); await page.getByLabel("Email").fill(email); await page.getByLabel("Password").fill(password); await page.getByRole("button", { name: "Sign in", exact: true }).click(); };
-const demo = async (page: Page, who: string) => { await page.goto("/login"); await page.getByRole("button", { name: new RegExp(`^${who}`) }).click(); await page.waitForURL("/"); };
 const setPassword = async (page: Page, password: string, button: string) => { await page.getByLabel("Password", { exact: true }).fill(password); await page.getByLabel("Password again").fill(password); await page.getByRole("button", { name: button }).click(); };
 
 test("an account from invitation to switched off", async ({ page: admin, browser }) => {

@@ -1,8 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { samplePdf } from "../src/server/seed";
+import { as, fits } from "./helpers";
 
-const as = async (page: Page, who: string) => { await page.context().clearCookies(); await page.goto("/login"); await page.getByRole("button", { name: new RegExp(`^${who}`) }).click(); await page.waitForURL("/"); };
-const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
 test("the brief's workflow, through all three portals", async ({ page }) => {
   await as(page, "Investor A"); await expect(page.getByRole("heading", { level: 1 })).toContainText("₦130m");
@@ -44,14 +43,15 @@ test("the brief's workflow, through all three portals", async ({ page }) => {
 });
 
 test("signed-out visitors reach nothing, and wrong passwords are refused", async ({ page }) => {
-  for (const p of ["/", "/transactions", "/market", "/profiles", "/people", "/account"]) { await page.goto(p); await expect(page).toHaveURL(/login/); }
+  for (const p of ["/", "/welcome", "/transactions", "/market", "/profiles", "/people", "/account"]) { await page.goto(p); await expect(page).toHaveURL(/login/); }
+  await page.goto("/login"); await expect(page.getByText(/look around/i)).toHaveCount(0); await expect(page.getByRole("button")).toHaveCount(1);
   expect((await page.request.get("/api/cron/prices")).status()).toBe(404);
   expect((await page.request.post("/api/auth/sign-up/email", { data: { email: "x@x.example", password: "long-enough-password", name: "x", role: "prudent" } })).ok()).toBe(false);
   await page.getByLabel("Email").fill("desk@prudent.example"); await page.getByLabel("Password").fill("wrong-password"); await page.getByRole("button", { name: "Sign in", exact: true }).click(); await expect(page.getByText("do not match an account")).toBeVisible();
 });
 
 test("no screen scrolls sideways on a phone", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 }); await page.goto("/login"); await fits(page);
+  await page.setViewportSize({ width: 360, height: 780 }); for (const p of ["/login", "/signup", "/forgot"]) { await page.goto(p); await fits(page); }
   for (const who of ["Investor A", "Alpha Commodities", "Prudent"]) { await as(page, who); await fits(page); await page.goto("/market"); await fits(page); }
   for (const p of ["/transactions", "/transactions/new", "/profiles", "/people", "/account"]) { await page.goto(p); await fits(page); }
   await page.goto("/transactions"); await page.getByRole("link", { name: "Alpha Commodities" }).click(); await expect(page.getByText("Who can see this")).toBeVisible(); await fits(page);

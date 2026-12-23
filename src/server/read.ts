@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { isNull, and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { isStale, position } from "@/lib/calc";
@@ -122,5 +122,11 @@ export async function getDesk(db: Db) {
   const alerts = await db.select({ a: s.alerts, ref: s.transactions.ref, owner: s.organisations.name }).from(s.alerts).innerJoin(s.transactions, eq(s.transactions.id, s.alerts.transactionId)).innerJoin(s.organisations, eq(s.organisations.id, s.transactions.ownerId)).where(eq(s.alerts.status, "open")).orderBy(desc(s.alerts.severity), desc(s.alerts.raisedAt));
   return { pending, alerts };
 }
-export const listOrganisations = (db: Db) => db.select().from(s.organisations).orderBy(asc(s.organisations.name));
+export const listOrganisations = (db: Db) => db.select().from(s.organisations).where(isNull(s.organisations.declinedAt)).orderBy(asc(s.organisations.name));
 export const listCommodities = (db: Db) => db.select().from(s.commodities).orderBy(asc(s.commodities.name));
+
+/** Businesses whose person has proved they own their email address. */
+export const orgsWithConfirmedEmail = async (db: Db) => new Set((await db.select({ id: s.user.orgId }).from(s.user).where(eq(s.user.emailVerified, true))).map((u) => u.id));
+
+/** A client's own business, for the page they see before any transaction exists. */
+export const getOwnBusiness = async (db: Db, v: Viewer) => (v.orgId ? (await db.select({ name: s.organisations.name, checkedAt: s.organisations.checkedAt }).from(s.organisations).where(eq(s.organisations.id, v.orgId)))[0] : undefined) ?? null;

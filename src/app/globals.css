@@ -60,11 +60,11 @@ a:hover { text-decoration-color: currentColor; }
 .field { display: block; min-width: 0; } .field > label { display: block; font-weight: 600; font-size: .9375rem; margin-bottom: .3rem; }
 .field .hint { display: block; font-size: .8125rem; color: var(--soft); margin-top: .3rem; }
 .field .bad { display: block; font-size: .875rem; color: var(--risk); font-weight: 600; margin-top: .3rem; }
-input:not([type=checkbox], [type=file], [type=hidden]), select, textarea { width: 100%; min-height: 44px; padding: .5rem .7rem; background: #fff; border: 1.5px solid var(--edge); font: inherit; color: inherit; border-radius: 0; }
+input:not([type=checkbox], [type=radio], [type=file], [type=hidden]), select, textarea { width: 100%; min-height: 44px; padding: .5rem .7rem; background: #fff; border: 1.5px solid var(--edge); font: inherit; color: inherit; border-radius: 0; }
 textarea { min-height: 7.5rem; line-height: 1.5; resize: vertical; }
 [aria-invalid=true] { border-color: var(--risk) !important; }
 input[type=file] { width: 100%; padding: .75rem; border: 1.5px dashed var(--edge); background: var(--wash); font-size: .875rem; }
-input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--verified); flex: none; margin-top: 2px; }
+input[type=checkbox], input[type=radio] { width: 20px; height: 20px; accent-color: var(--verified); flex: none; margin-top: 2px; }
 .check { display: flex; gap: .7rem; padding: .55rem 0; cursor: pointer; }
 .grid2 { display: grid; gap: 1.1rem; } @media (min-width: 620px) { .grid2 { grid-template-columns: 1fr 1fr; } .grid2 > .wide { grid-column: 1 / -1; } }
 .form { display: grid; gap: 1.1rem; } .form > .btn { justify-self: start; }
@@ -114,4 +114,8 @@ details.more[open] > summary { margin-bottom: 1.1rem; background: var(--wash); }
 .door .pitch { background: var(--ink); color: #fff; padding: clamp(1.5rem, 5vw, 4rem); display: flex; flex-direction: column; justify-content: space-between; gap: 2.5rem; } .door .pitch p { color: #c4d0cb; }
 .door .pitch .bar { height: clamp(56px, 9vw, 96px); border-color: #fff; background: transparent; } .door .pitch .solid { background: #3fbf8f; } .door .pitch .gap { background: repeating-linear-gradient(-45deg, #ff8a5c 0 3px, transparent 3px 10px); border-color: #fff; }
 .door .in { background: var(--sheet); padding: clamp(1.5rem, 5vw, 4rem); align-content: center; display: grid; }
-.pick { display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; text-align: left; padding: .65rem 0; border-top: 1px solid var(--rule); cursor: pointer; min-height: 44px; } .pick:hover b { text-decoration: underline; text-underline-offset: 3px; } .pick span { color: var(--soft); font-size: .875rem; }
+
+/* Two-way choice in the welcome steps */
+.choice { display: flex; gap: .9rem; padding: 1.1rem; border: 1.5px solid var(--edge); cursor: pointer; } .choice:hover { border-color: var(--ink); background: var(--wash); }
+.choice:has(:checked) { border-color: var(--verified); box-shadow: inset 0 0 0 1.5px var(--verified); background: #e2f0ea; } .choice:has(:focus-visible) { outline: 3px solid var(--tag); outline-offset: 2px; }
+.choice b { display: block; font-weight: 640; font-size: 1.0625rem; }

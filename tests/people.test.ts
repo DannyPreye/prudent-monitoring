@@ -42,7 +42,7 @@ describe("joining", () => {
 });
 describe("managing accounts", () => {
   it("is for admins only", async () => {
-    const staff = await join("staff@example.com", null); const plain = { userId: staff.id, name: staff.name, role: staff.role, orgId: null, isAdmin: false };
+    const staff = await join("staff@example.com", null); const plain = { userId: staff.id, name: staff.name, role: "prudent" as const, orgId: null, isAdmin: false };
     for (const v of [plain, w.a, w.alpha, { ...w.a, isAdmin: true }]) for (const job of [() => people.invite(w.db, v, {}), () => people.resetLink(w.db, v, w.desk.userId), () => people.setEnabled(w.db, v, w.desk.userId, false), () => people.cancelInvite(w.db, v, "x"), () => people.listPeople(w.db, v)]) await expect(job()).rejects.toThrow("Only a Prudent admin");
   });
   it("switching off ends sessions and links, and nobody can switch off themselves", async () => {
