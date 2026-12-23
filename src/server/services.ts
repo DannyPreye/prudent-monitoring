@@ -205,7 +205,7 @@ export async function publishReport(db: Db, v: Viewer, id: string) {
     await tx.update(s.reports).set({ status: "published", publishedBy: v.userId, publishedAt: new Date() }).where(eq(s.reports.id, id));
     await log(tx, v, r.transactionId, r.amends ? "report.amended" : "report.published",
       r.amends ? `Published version ${r.version} of “${r.title}”. Reason: ${r.amendmentReason}` : `Published “${r.title}”`, { data: { reportId: id } });
-    await assessRisk(tx, r.transactionId, v);
+    await assessRisk(tx, r.transactionId);
     return r.transactionId;
   });
 }
@@ -257,7 +257,7 @@ export async function endMandate(db: Db, v: Viewer, mandateId: string) {
 
 /* ---- Risk ---- */
 type Finding = { key: string; kind: "procurement_shortfall" | "price_drop" | "milestone_overdue"; severity: Severity; title: string; detail: string; measured?: number; threshold?: number };
-async function settle(tx: Tx, transactionId: string, prefix: string, found: Finding | null, v: Viewer | null) {
+async function settle(tx: Tx, transactionId: string, prefix: string, found: Finding | null) {
   const [old] = await tx.select().from(s.alerts).where(eq(s.alerts.dedupeKey, prefix)).for("update");
   if (!found) {
     if (old && old.status !== "resolved") {
@@ -279,7 +279,7 @@ async function settle(tx: Tx, transactionId: string, prefix: string, found: Find
   }
 }
 /** Runs every rule for one transaction. Reads published reports only. */
-export async function assessRisk(tx: Tx, transactionId: string, v: Viewer | null = null) {
+export async function assessRisk(tx: Tx, transactionId: string) {
   const t = await lockTransaction(tx, transactionId);
   const [count] = await tx.select().from(s.reports).where(and(eq(s.reports.transactionId, t.id), eq(s.reports.status, "published"), sql`${s.reports.tonnesToDate} is not null`)).orderBy(desc(s.reports.visitedOn), desc(s.reports.publishedAt)).limit(1);
   const due = count?.tonnesDueByVisit ?? t.expectedTonnes;
@@ -289,7 +289,7 @@ export async function assessRisk(tx: Tx, transactionId: string, v: Viewer | null
     title: `Procurement is ${pct(short.pct)} short`,
     detail: `Prudent counted ${tonnesText(count.tonnesToDate!)} on ${day(count.visitedOn)}, against ${tonnesText(due)} due. The agreed limit is ${pct(t.shortfallThresholdPct)}.`,
     measured: short.pct, threshold: t.shortfallThresholdPct,
-  }, v);
+  });
 
   const [latest] = await tx.select().from(s.pricePoints).where(eq(s.pricePoints.commodityId, t.commodityId)).orderBy(desc(s.pricePoints.asOf)).limit(1);
   let drop: Finding | null = null;
@@ -299,13 +299,13 @@ export async function assessRisk(tx: Tx, transactionId: string, v: Viewer | null
     const risk = first && first.id !== latest.id ? priceRisk(first.perTonne, latest.perTonne, t.priceDropThresholdPct) : null;
     if (risk) drop = { key: `price:${t.id}`, kind: "price_drop", severity: risk.severity, title: `Market price is down ${pct(risk.pct)}`, detail: `${latest.source} moved from ${day(first.asOf)} to ${day(latest.asOf)}. The agreed limit is ${pct(t.priceDropThresholdPct)}.`, measured: risk.pct, threshold: t.priceDropThresholdPct };
   }
-  await settle(tx, t.id, `price:${t.id}`, drop, v);
+  await settle(tx, t.id, `price:${t.id}`, drop);
 
   const all = await tx.select().from(s.milestones).where(eq(s.milestones.transactionId, t.id));
   const done = new Set((await tx.select({ id: s.reportMilestones.milestoneId }).from(s.reportMilestones).innerJoin(s.reports, eq(s.reports.id, s.reportMilestones.reportId)).where(and(eq(s.reports.transactionId, t.id), eq(s.reports.status, "published")))).map((r) => r.id));
   for (const m of all) {
     const late = m.dueOn < today() && !done.has(m.id);
-    await settle(tx, t.id, `milestone:${m.id}`, late ? { key: `milestone:${m.id}`, kind: "milestone_overdue", severity: "watch", title: `“${m.title}” is overdue`, detail: `It was due on ${day(m.dueOn)} and no published report confirms it.` } : null, v);
+    await settle(tx, t.id, `milestone:${m.id}`, late ? { key: `milestone:${m.id}`, kind: "milestone_overdue", severity: "watch", title: `“${m.title}” is overdue`, detail: `It was due on ${day(m.dueOn)} and no published report confirms it.` } : null);
   }
 }
 export async function assessAll(db: Db) {

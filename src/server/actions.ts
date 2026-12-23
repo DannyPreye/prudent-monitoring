@@ -76,7 +76,7 @@ export const raiseAlert = async (_: FormState, f: FormData) => act(async (db, v)
 export const recommend = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.recommend(db, v, plain(f)); return { done: "Recommendation shared with both parties." }; });
 export const resolveAlert = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.resolveAlert(db, v, s(f, "id")); return { done: "Alert closed." }; });
 export const enterPrice = async (_: FormState, f: FormData) => act(async (db, v) => { await recordPrice(db, v, plain(f)); return { done: "Price saved." }; });
-export const refreshPrices = async (_: FormState, _f: FormData) => act(async (db, v) => {
+export const refreshPrices = async () => act(async (db, v) => {
   if (v.role !== "prudent") throw new NotAllowed("Only Prudent can refresh prices.");
   await refreshMarket(db); return { done: "Checked every source." };
 });
