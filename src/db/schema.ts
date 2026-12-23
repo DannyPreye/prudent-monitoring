@@ -42,6 +42,8 @@ export const user = pgTable("user", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
+  /** Set when the email service would not write to this person, so they cannot be asked to confirm. */
+  emailRefusedAt: at("email_refused_at"),
   image: text("image"),
   /** Empty until someone who signed up has set up their business. */
   role: role("role"),

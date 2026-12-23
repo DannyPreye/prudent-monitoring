@@ -28,6 +28,7 @@ const make = () => betterAuth({
     orgId: { type: "string", required: false, input: false },
     isAdmin: { type: "boolean", required: false, input: false },
     disabledAt: { type: "date", required: false, input: false },
+    emailRefusedAt: { type: "date", required: false, input: false },
   } },
   // A working day, extended while in use. Sign-in attempts are limited in people.ts.
   session: { expiresIn: 12 * 60 * 60, updateAge: 60 * 60 },
@@ -40,7 +41,7 @@ const make = () => betterAuth({
 let instance: ReturnType<typeof make> | undefined;
 export const auth = () => (instance ??= make());
 
-type Person = { id: string; name: string; email: string; emailVerified: boolean; role?: Viewer["role"] | null; orgId?: string | null; joiningAs?: "investor" | "investee" | null; onboardedAt?: Date | null; isAdmin?: boolean; disabledAt?: Date | null };
+type Person = { id: string; name: string; email: string; emailVerified: boolean; emailRefusedAt?: Date | null; role?: Viewer["role"] | null; orgId?: string | null; joiningAs?: "investor" | "investee" | null; onboardedAt?: Date | null; isAdmin?: boolean; disabledAt?: Date | null };
 /** Anyone signed in, including people still setting up. Only the welcome pages should use this. */
 export const currentPerson = cache(async (): Promise<Person | null> => {
   const s = await auth().api.getSession({ headers: await headers() });

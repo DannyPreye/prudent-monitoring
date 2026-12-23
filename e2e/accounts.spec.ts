@@ -21,13 +21,14 @@ test("an account from invitation to switched off", async ({ page: admin, browser
   await laptop.getByLabel("Current password", { exact: true }).fill(first); await laptop.getByLabel("New password", { exact: true }).fill(second); await laptop.getByLabel("Confirm new password", { exact: true }).fill(second); await laptop.getByRole("button", { name: "Change password" }).click(); await expect(laptop.getByText("Password changed.")).toBeVisible();
   await phone.goto("/"); await expect(phone).toHaveURL(/login/); await laptop.goto("/"); await expect(laptop).toHaveURL(/\/$/);
 
-  await signIn(phone, email, second); await phone.waitForURL("/"); await laptop.goto("/account"); await laptop.getByRole("button", { name: "Sign out everywhere else" }).click(); await expect(laptop.getByRole("button", { name: "Sign out everywhere else" })).toHaveCount(0);
+  await signIn(phone, email, second); await phone.waitForURL("/"); await laptop.goto("/account"); await expect(laptop.getByText(/^Signed in/)).toHaveCount(1); await laptop.getByRole("button", { name: "Sign out everywhere else" }).click(); await expect(laptop.getByText(/^Signed in/)).toHaveCount(0);
   await phone.goto("/"); await expect(phone).toHaveURL(/login/);
 
-  await admin.goto("/people"); await admin.getByRole("button", { name: "New password link" }).click(); const reset = await admin.getByLabel("One-time link").inputValue();
+  const ada = admin.locator(".rows > div").filter({ hasText: email });
+  await admin.goto("/people"); await ada.getByRole("button", { name: "New password link" }).click(); const reset = await ada.getByLabel("One-time link").inputValue();
   await phone.goto(reset); await setPassword(phone, third, "Save new password"); await phone.waitForURL("/"); await laptop.goto("/"); await expect(laptop).toHaveURL(/login/);
 
-  await admin.getByRole("button", { name: "Switch off" }).click(); await expect(admin.getByText("Switched off", { exact: true })).toBeVisible(); await phone.goto("/"); await expect(phone).toHaveURL(/login/);
+  await ada.getByRole("button", { name: "Switch off" }).click(); await expect(ada.getByText("Switched off", { exact: true })).toBeVisible(); await phone.goto("/"); await expect(phone).toHaveURL(/login/);
   await signIn(phone, email, third); await expect(phone.getByRole("alert").filter({ hasText: /./ }).first()).toBeVisible(); await expect(phone).toHaveURL(/login/);
 });
 

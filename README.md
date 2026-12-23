@@ -15,7 +15,15 @@ pnpm run setup               # tables, sample data, first prices
 pnpm dev -p 3210
 ```
 
-Checks: `pnpm typecheck`, `pnpm test`, and `pnpm build && pnpm test:e2e` (first run `pnpm exec playwright install chromium`, or set `E2E_BROWSER` to an installed browser).
+### Database
+
+Production is Neon Postgres. The app connects through the pooled address (`DATABASE_URL`). `pnpm run setup` creates the tables over the direct one (`DATABASE_URL_UNPOOLED`), because migrations need one steady connection. `vercel.json` puts the app in the database's own region, because pages make several queries and each one is slow from far away.
+
+With `DATABASE_URL` in `.env.local`, everything you run locally uses that database, `pnpm run setup` included. Leave it empty for the embedded one, or use `neon checkout` to work on a separate branch.
+
+### Checks
+
+`pnpm typecheck`, `pnpm test`, and `pnpm build && pnpm test:e2e` (first run `pnpm exec playwright install chromium`, or set `E2E_BROWSER` to an installed browser). Browser tests ignore `DATABASE_URL`. To run them against Neon, set `E2E_DATABASE_URL` and `E2E_DATABASE_URL_UNPOOLED` to a throwaway branch.
 
 ## Accounts
 
@@ -40,7 +48,11 @@ The sample Prudent account is an admin, so reviewers can check new businesses an
 
 ### Email
 
-Live, set `RESEND_API_KEY` and `EMAIL_FROM` (a sender on a domain verified with Resend). Locally, `EMAIL_OUTBOX` writes emails to a file, and `pnpm run mail` shows the latest. With neither, new people skip email confirmation, Prudent is told the address is unconfirmed, and "forgot password" says email is not set up.
+Set `RESEND_API_KEY` and `EMAIL_FROM` to send through Resend. `pnpm run mail you@example.com` sends a test and says what happened. A send that fails briefly is tried again, never twice to the same person. The sign-up page only says "sent" when Resend accepted the email.
+
+**`onboarding@resend.dev` is Resend's test sender: it only reaches the email address of the Resend account owner.** Everyone else carries on without confirming, and Prudent sees that their address is unconfirmed. To reach everyone, verify a domain at Resend and set `EMAIL_FROM` to an address on it. Confirmation is then required again, with no code change.
+
+Without Resend, `EMAIL_OUTBOX` writes emails to a file locally, and `pnpm run mail` shows the latest. With neither, new people also carry on unconfirmed, and "forgot password" says email is not set up.
 
 ## How it is built
 
@@ -89,6 +101,7 @@ Claude Code (Claude Opus) helped write the code, tests and this document, resear
 
 - Require a second person to verify. Split the Prudent role further than admin and staff.
 - Move evidence to object storage with virus scanning; the current limit is 4 MB per save.
+- A verified sending domain. Until then email only reaches the owner of the Resend account.
 - Email or SMS for risk alerts, and two-factor sign-in.
 - One investor per transaction in the form. The data model already allows several.
 - A licensed price feed with an agreement, in place of the unofficial one.

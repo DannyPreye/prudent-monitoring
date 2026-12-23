@@ -10,14 +10,16 @@ type Action = (s: FormState, f: FormData) => Promise<FormState>;
 /** Keeps what was typed when something is refused, and says why next to the field. */
 export function ActionForm({ action, children, submit, also, quiet, slim, reset, className = "form", confirm }: { action: Action; children?: React.ReactNode; submit: string; /** A second way to send the same form. */ also?: { name: string; label: string }; quiet?: boolean; slim?: boolean; reset?: boolean; className?: string; confirm?: string }) {
   const [state, run, pending] = useActionState(action, {});
-  const ref = useRef<HTMLFormElement>(null);
+  const ref = useRef<HTMLFormElement>(null), from = useRef<Element | null>(null);
   useEffect(() => {
     if (state.done && reset) ref.current?.reset();
-    if (state.error) (ref.current?.querySelector<HTMLElement>("[aria-invalid=true]") ?? ref.current?.querySelector<HTMLElement>("[role=alert]"))?.focus();
+    // Anyone who has already moved on to another field is left there.
+    const at = document.activeElement;
+    if (state.error && (at === from.current || at === document.body)) (ref.current?.querySelector<HTMLElement>("[aria-invalid=true]") ?? ref.current?.querySelector<HTMLElement>("[role=alert]"))?.focus();
   }, [state, reset]);
   return (
     <Errors value={state.fields ?? {}}>
-      <form ref={ref} className={className} noValidate onSubmit={(e) => { e.preventDefault(); const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); startTransition(() => run(data)); }}>
+      <form ref={ref} className={className} noValidate onSubmit={(e) => { e.preventDefault(); from.current = document.activeElement; const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); startTransition(() => run(data)); }}>
         {children}
         {state.error && <p role="alert" tabIndex={-1} className="say bad">{state.error}</p>}
         {state.done && <p role="status" className="say">{state.done}</p>}

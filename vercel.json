@@ -1,1 +1,11 @@
-{ "crons": [{ "path": "/api/cron/prices", "schedule": "0 17 * * *" }] }
+{
+  "crons": [
+    {
+      "path": "/api/cron/prices",
+      "schedule": "0 17 * * *"
+    }
+  ],
+  "regions": [
+    "cle1"
+  ]
+}

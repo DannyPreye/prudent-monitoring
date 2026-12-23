@@ -11,7 +11,7 @@ import { NotAllowed, Refused, type Viewer } from "./access";
 import { auth, currentPerson, requireViewer, siteUrl } from "./auth";
 import { isLockedDemo } from "./demo";
 import * as joining from "./joining";
-import { mailReady, mails, sendMail } from "./mail";
+import { mailReady, mails, mustConfirm, sendMail, testSender, type Sent } from "./mail";
 import * as people from "./people";
 import * as svc from "./services";
 
@@ -69,7 +69,7 @@ const joinLink = (token: string) => `${siteUrl()}/join/${token}`;
 export const invitePerson = async (_: FormState, f: FormData) => act(async (db, v) => {
   const link = joinLink(await people.invite(db, v, plain(f))), name = s(f, "name").trim(), to = s(f, "email").trim().toLowerCase();
   const sent = await sendMail(mails.invite(to, name, link));
-  return { link, done: sent ? `Emailed to ${to}. You can also copy the link. It works once, for 3 days, and is not shown again.` : `Send this link to ${name} yourself. It works once, for 3 days, and is not shown again.` };
+  return { link, done: sent === "sent" ? `Emailed to ${to}. You can also copy the link. It works once, for 3 days, and is not shown again.` : `Send this link to ${name} yourself. It works once, for 3 days, and is not shown again.` };
 });
 export const resetAccess = async (_: FormState, f: FormData) => act(async (db, v) => ({ link: joinLink(await people.resetLink(db, v, s(f, "id"))), done: "Send them this link to choose a new password. It works once, for 1 hour." }));
 export const cancelInvite = async (_: FormState, f: FormData) => act(async (db, v) => { await people.cancelInvite(db, v, s(f, "id")); return { done: "Invitation cancelled." }; });
@@ -102,10 +102,14 @@ export async function acceptLink(_: FormState, f: FormData): Promise<FormState> 
 }
 
 /* ---- Email links ---- */
-async function mailVerification(userId: string) {
-  if (!mailReady()) return false;
-  const l = await people.verification(getDb(), userId);
-  return !!l && sendMail(mails.verify(l.email, l.name, `${siteUrl()}/verify/${l.token}`));
+/** Null when there is nothing to send: no email here, or the address is already confirmed. */
+async function mailVerification(userId: string): Promise<Sent | null> {
+  if (!mailReady()) return null;
+  const db = getDb(), l = await people.verification(db, userId);
+  if (!l) return null;
+  const sent = await sendMail(mails.verify(l.email, l.name, `${siteUrl()}/verify/${l.token}`));
+  if (sent !== "sent") await people.notSent(db, userId, l.token, sent === "unreachable");
+  return sent;
 }
 export async function forgotPassword(_: FormState, f: FormData): Promise<FormState> {
   if (!mailReady()) return { error: "Email is not set up here yet. Ask your Prudent contact for a new password link.", n: Date.now() };
@@ -116,6 +120,7 @@ export async function forgotPassword(_: FormState, f: FormData): Promise<FormSta
   } catch (e) { return explain(e); }
   // Looked up after the reply, so neither the words nor the timing show whether the account exists.
   after(async () => { const l = await people.forgot(db, email); if (l) await sendMail(mails.reset(l.email, l.name, joinLink(l.token))); });
+  if (testSender()) return { done: `If ${email} has an account, we have tried to send it a link. Email is in test mode here, so if nothing arrives, ask your Prudent contact for one.`, n: Date.now() };
   return { done: `If ${email} has an account, a link is on its way. It works for 1 hour. Check your spam folder too.`, n: Date.now() };
 }
 export async function confirmEmail(_: FormState, f: FormData): Promise<FormState> {
@@ -126,22 +131,26 @@ export async function resendVerification(): Promise<FormState> {
   const p = await currentPerson();
   if (!p) redirect("/login");
   try { await people.limit(getDb(), "verify-to", p.id, 3); } catch (e) { return explain(e); }
-  return (await mailVerification(p.id)) ? { done: `Sent again to ${p.email}.`, n: Date.now() } : { error: "The email could not be sent. Please try again shortly.", n: Date.now() };
+  const sent = await mailVerification(p.id);
+  if (sent === "failed") return { error: "The email could not be sent. Please try again shortly.", n: Date.now() };
+  revalidatePath("/welcome");
+  if (sent !== "sent") redirect("/welcome");
+  return { done: `Sent to ${p.email}.`, n: Date.now() };
 }
 
 /* ---- Signing up ---- */
 export async function signUp(_: FormState, f: FormData): Promise<FormState> {
   const h = await headers(); let made: { id: string; email: string };
   try { made = await joining.signUp(getDb(), address(h), plain(f)); } catch (e) { return explain(e); }
-  after(() => mailVerification(made.id));
-  await auth().api.signInEmail({ headers: h, body: { email: made.email, password: s(f, "password") } });
+  // Waits for the email service, so the next page only says "sent" when it was.
+  await Promise.all([mailVerification(made.id).catch((e) => console.error(e)), auth().api.signInEmail({ headers: h, body: { email: made.email, password: s(f, "password") } })]);
   redirect("/welcome");
 }
 async function settingUp(step: (db: Db, userId: string) => Promise<unknown>, to: string): Promise<FormState> {
   const p = await currentPerson();
   if (!p) redirect("/login");
   try {
-    if (mailReady() && !p.emailVerified) throw new Refused("Confirm your email first.");
+    if (mustConfirm(p)) throw new Refused("Confirm your email first.");
     await step(getDb(), p.id);
   } catch (e) { return explain(e); }
   revalidatePath("/", "layout"); redirect(to);

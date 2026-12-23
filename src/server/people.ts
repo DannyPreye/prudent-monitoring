@@ -107,6 +107,14 @@ export async function verification(db: Db, userId: string) {
   const [u] = await db.select().from(s.user).where(eq(s.user.id, userId));
   return !u || u.disabledAt || u.emailVerified ? null : ownLink(db, u, "verify", 24);
 }
+/** The email never left, so its link is dropped and nobody is told that it was sent. */
+export async function notSent(db: Db, userId: string, token: string, unreachable: boolean) {
+  await db.transaction(async (tx) => {
+    await tx.delete(s.accessLinks).where(eq(s.accessLinks.tokenHash, hash(token)));
+    if (unreachable) await tx.update(s.user).set({ emailRefusedAt: new Date() }).where(eq(s.user.id, userId));
+  });
+}
+export const linkWaiting = async (db: Db, userId: string) => !!(await db.select({ id: s.accessLinks.id }).from(s.accessLinks).where(and(eq(s.accessLinks.userId, userId), eq(s.accessLinks.purpose, "verify"), isNull(s.accessLinks.usedAt), gt(s.accessLinks.expiresAt, new Date()))).limit(1)).length;
 export async function confirmEmail(db: Db, token: string) {
   await db.transaction(async (tx) => {
     const [l] = await tx.update(s.accessLinks).set({ usedAt: new Date() }).where(usable(token, "verify")).returning();

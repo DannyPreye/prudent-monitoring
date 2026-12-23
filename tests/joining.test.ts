@@ -65,5 +65,10 @@ describe("email links", () => {
     await expect(people.accept(w.db, v.token, { password, again })).rejects.toThrow("expired"); await expect(people.confirmEmail(w.db, r.token)).rejects.toThrow("expired");
     await people.confirmEmail(w.db, v.token); expect((await who(id)).emailVerified).toBe(true); expect(await people.verification(w.db, id)).toBeNull();
   });
+  it("drops the link when its email never left, and remembers who cannot be reached", async () => {
+    const { id } = await signUp(), first = (await people.verification(w.db, id))!; expect(await people.linkWaiting(w.db, id)).toBe(true);
+    await people.notSent(w.db, id, first.token, false); expect(await people.linkWaiting(w.db, id)).toBe(false); expect((await who(id)).emailRefusedAt).toBeNull(); await expect(people.confirmEmail(w.db, first.token)).rejects.toThrow("expired");
+    await people.notSent(w.db, id, (await people.verification(w.db, id))!.token, true); expect(await who(id)).toMatchObject({ emailVerified: false, emailRefusedAt: expect.any(Date) });
+  });
   it("names cannot put code into an email", () => { expect(asHtml({ to: "x", subject: "x", lines: ['<img src=x onerror="a">'] })).not.toContain("<img"); });
 });

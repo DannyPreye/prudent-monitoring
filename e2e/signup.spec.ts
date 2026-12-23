@@ -26,7 +26,8 @@ test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", 
   await page.getByRole("button", { name: "Go to my dashboard" }).click(); await expect(page.getByRole("heading", { name: "You are signed up" })).toBeVisible(); await fits(page); await page.goto("/welcome"); await expect(page).toHaveURL(/\/$/); await page.goto("/people"); await expect(page).toHaveURL(/\/$/);
 
   await as(other, "Prudent"); await expect(other.getByText(farm)).toBeVisible(); await other.goto("/transactions/new"); await expect(other.getByLabel(/^Investee/).locator("option", { hasText: farm })).toHaveCount(0);
-  await other.goto("/profiles"); await expect(other.getByText("Their email address is confirmed.")).toBeVisible(); await other.getByRole("button", { name: "Confirm this business" }).click(); await expect(other.getByRole("button", { name: "Confirm this business" })).toHaveCount(0);
+  const card = other.locator("#new .rows > div").filter({ hasText: farm });
+  await other.goto("/profiles"); await expect(card.getByText("Their email address is confirmed.")).toBeVisible(); await card.getByRole("button", { name: "Confirm this business" }).click(); await expect(card).toHaveCount(0);
   await other.goto("/transactions/new"); await expect(other.getByLabel(/^Investee/).locator("option", { hasText: farm })).toHaveCount(1); await page.goto("/"); await expect(page.getByRole("heading", { name: "You are ready to go" })).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click(); await expect(page).toHaveURL(/login/); await page.goto("/"); await expect(page).toHaveURL(/login/);
