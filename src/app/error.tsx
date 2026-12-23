@@ -1,0 +1,2 @@
+"use client";
+export default function ErrorPage({ reset }: { error: Error; reset: () => void }) { return <main className="page"><div className="sheet"><h1>This page did not load</h1><p className="soft" style={{ margin: ".7rem 0 1.3rem" }}>Your records are safe. Try again, and if it keeps happening, come back in a few minutes.</p><button className="btn" onClick={reset}>Try again</button></div></main>; }

@@ -1,0 +1,49 @@
+/** Every figure in the product comes from these functions. No I/O here. */
+export const round2 = (n: number) => Math.round(n * 100) / 100;
+
+export function position(principal: number, repaid: number) {
+  return { principal, repaid, outstanding: principal - repaid, repaidPct: principal ? round2((repaid / principal) * 100) : 0 };
+}
+
+export function shortfallPct(expected: number, verified: number) {
+  return expected > 0 ? round2(Math.max(0, ((expected - verified) / expected) * 100)) : 0;
+}
+
+export type Severity = "watch" | "high" | "critical";
+/** Severity grows with how far past the agreed limit we are. */
+export function severityFor(measuredPct: number, thresholdPct: number): Severity {
+  if (measuredPct >= thresholdPct * 3) return "critical";
+  if (measuredPct >= thresholdPct * 1.5) return "high";
+  return "watch";
+}
+
+/** A deviation is material once it is over the agreed limit, not at it. */
+export function procurementRisk(expected: number, verified: number, thresholdPct: number) {
+  const pct = shortfallPct(expected, verified);
+  return pct > thresholdPct ? { pct, severity: severityFor(pct, thresholdPct) } : null;
+}
+
+export function priceRisk(before: number, now: number, thresholdPct: number) {
+  const pct = shortfallPct(before, now);
+  return pct > thresholdPct ? { pct, severity: severityFor(pct, thresholdPct) } : null;
+}
+
+/** Margin in kobo per tonne and as a share of the selling price. */
+export function margin(buy: number, sell: number) {
+  return { perTonne: sell - buy, pct: sell ? round2(((sell - buy) / sell) * 100) : 0 };
+}
+
+const KG_PER_BUSHEL: Record<string, number> = { soybeans: 27.2155 };
+export function toPerTonne(price: number, unit: string, slug: string) {
+  const u = unit.toLowerCase();
+  if (/bushel|^bu$/.test(u)) {
+    const kg = KG_PER_BUSHEL[slug];
+    if (!kg) throw new Error(`No bushel weight for ${slug}`);
+    return (price * 1000) / kg;
+  }
+  if (/kg|kilogram/.test(u)) return price * 1000;
+  if (/tonne|metric ton|metric_ton|^mt$|^t$/.test(u)) return price;
+  throw new Error(`Unknown unit: ${unit}`);
+}
+
+export const isStale = (asOf: Date, now: Date, days: number) => now.getTime() - asOf.getTime() > days * 86_400_000;

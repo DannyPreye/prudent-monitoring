@@ -1,0 +1,346 @@
+import { createHash, randomUUID } from "node:crypto";
+import { and, asc, desc, eq, gte, inArray, max, ne, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Db } from "@/db";
+import * as s from "@/db/schema";
+import { priceRisk, procurementRisk, type Severity } from "@/lib/calc";
+import { naira, pct, today, tonnesText, day } from "@/lib/format";
+import { assertPrudent, Refused, type Viewer } from "./access";
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+const lockTransaction = async (tx: Tx, id: string) => {
+  const [t] = await tx.select().from(s.transactions).where(eq(s.transactions.id, id)).for("update");
+  if (!t) throw new Refused("That transaction no longer exists.");
+  return t;
+};
+const log = (tx: Tx, v: Viewer | null, transactionId: string | null, action: string, summary: string, opts: { internal?: boolean; data?: unknown } = {}) =>
+  tx.insert(s.auditLog).values({ transactionId, actorId: v?.userId ?? null, action, summary, internal: opts.internal ?? false, data: opts.data ?? null });
+
+/* ---- Input rules ---- */
+const text = (label: string, maxLen = 200) => z.string().trim().min(1, `${label} is required.`).max(maxLen, `${label} is too long.`);
+const isoDate = (label: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, `${label} needs a date.`);
+/** People type naira; we keep kobo. */
+const nairaIn = (label: string) => z.coerce.number({ error: `${label} must be a number.` }).positive(`${label} must be more than zero.`).max(1e12, `${label} is too large.`).transform((n) => Math.round(n * 100));
+const optional = <T extends z.ZodType>(t: T) => z.preprocess((v) => (v === "" || v == null ? undefined : v), t.optional());
+const percent = (label: string) => z.coerce.number({ error: `${label} must be a number.` }).min(0.1, `${label} must be at least 0.1%.`).max(100, `${label} cannot be over 100%.`);
+const volume = (label: string) => z.coerce.number({ error: `${label} must be a number.` }).min(0, `${label} cannot be negative.`).max(1e8, `${label} is too large.`);
+
+export const organisationInput = z.object({
+  kind: z.enum(["investor", "investee"]),
+  name: text("Name", 120),
+  sector: optional(z.string().trim().max(80)),
+  location: optional(z.string().trim().max(120)),
+  contactName: optional(z.string().trim().max(120)),
+  contactEmail: optional(z.email("Enter a valid contact email.")),
+});
+export const transactionInput = z.object({
+  title: text("Title", 120),
+  ownerId: z.uuid("Choose the investee."),
+  investorId: z.uuid("Choose the investor."),
+  contractRef: text("Contract reference", 60),
+  principal: nairaIn("Capital deployed"),
+  commodityId: z.uuid("Choose the commodity."),
+  activity: text("Commercial activity", 1000),
+  startsOn: isoDate("Start"),
+  endsOn: isoDate("End"),
+  expectedTonnes: volume("Agreed volume").refine((n) => n > 0, "Agreed volume must be more than zero."),
+  buyPerTonne: optional(nairaIn("Buying price")),
+  sellPerTonne: optional(nairaIn("Selling price")),
+  shortfallThresholdPct: percent("Shortfall limit").default(10),
+  priceDropThresholdPct: percent("Price drop limit").default(10),
+  milestones: z.array(z.object({ title: text("Milestone", 120), dueOn: isoDate("Milestone") })).min(1, "Add at least one milestone.").max(20),
+}).refine((v) => v.endsOn >= v.startsOn, { path: ["endsOn"], message: "The end date is before the start date." });
+export const reportInput = z.object({
+  title: text("Title", 120),
+  visitedOn: isoDate("Visit date").refine((d) => d <= today(), "The visit date is in the future."),
+  location: text("Location", 160),
+  findings: text("Findings", 6000),
+  tonnesToDate: optional(volume("Tonnes counted")),
+  tonnesDueByVisit: optional(volume("Tonnes due by this visit").refine((n) => n > 0, "Tonnes due must be more than zero.")),
+  milestoneIds: z.array(z.uuid()).max(20).default([]),
+});
+export const repaymentInput = z.object({
+  mandateId: z.uuid(), amount: nairaIn("Amount"), reference: text("Bank reference", 80),
+  paidOn: isoDate("Payment date").refine((d) => d <= today(), "The payment date is in the future."),
+});
+export const recommendationInput = z.object({ alertId: z.uuid(), action: text("Recommendation", 1000), owner: text("Who acts", 120), dueOn: optional(isoDate("Due date")) });
+export const manualAlertInput = z.object({ title: text("Risk", 120), detail: text("Detail", 1000), severity: z.enum(["watch", "high", "critical"]) });
+
+export type UploadFile = { name: string; bytes: Buffer };
+export const MAX_UPLOAD = 4 * 1024 * 1024;
+/** Decide the type from the bytes, never from what the browser claims. */
+export function sniff(b: Buffer): string | null {
+  if (b.subarray(0, 5).toString("latin1") === "%PDF-") return "application/pdf";
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return "image/png";
+  if (b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  return null;
+}
+
+/* ---- Records ---- */
+export async function createOrganisation(db: Db, v: Viewer, raw: unknown) {
+  assertPrudent(v);
+  const input = organisationInput.parse(raw);
+  const [clash] = await db.select({ id: s.organisations.id }).from(s.organisations).where(sql`lower(${s.organisations.name}) = lower(${input.name})`);
+  if (clash) throw new Refused(`${input.name} already has a profile.`);
+  return db.transaction(async (tx) => {
+    const [org] = await tx.insert(s.organisations).values(input).returning();
+    await log(tx, v, null, "profile.created", `Created the ${input.kind} profile ${input.name}`, { internal: true });
+    return org;
+  });
+}
+
+export async function updateOrganisation(db: Db, v: Viewer, id: string, raw: unknown) {
+  assertPrudent(v);
+  const input = organisationInput.omit({ kind: true }).parse(raw);
+  return db.transaction(async (tx) => {
+    const [before] = await tx.select().from(s.organisations).where(eq(s.organisations.id, id)).for("update");
+    if (!before) throw new Refused("That profile no longer exists.");
+    const [clash] = await tx.select({ id: s.organisations.id }).from(s.organisations).where(and(sql`lower(${s.organisations.name}) = lower(${input.name})`, ne(s.organisations.id, id)));
+    if (clash) throw new Refused(`${input.name} already has a profile.`);
+    await tx.update(s.organisations).set({ name: input.name, sector: input.sector ?? null, location: input.location ?? null, contactName: input.contactName ?? null, contactEmail: input.contactEmail ?? null }).where(eq(s.organisations.id, id));
+    await log(tx, v, null, "profile.updated", `Updated the profile of ${input.name}`, { internal: true, data: { before } });
+  });
+}
+
+export async function createTransaction(db: Db, v: Viewer, raw: unknown) {
+  assertPrudent(v);
+  const input = transactionInput.parse(raw);
+  const { investorId, contractRef, principal, milestones, ...rest } = input;
+  return db.transaction(async (tx) => {
+    const orgs = await tx.select().from(s.organisations).where(inArray(s.organisations.id, [input.ownerId, investorId]));
+    const owner = orgs.find((o) => o.id === input.ownerId && o.kind === "investee");
+    const investor = orgs.find((o) => o.id === investorId && o.kind === "investor");
+    if (!owner || !investor) throw new Refused("Choose an investee and an investor from the list.");
+    await tx.execute(sql`select pg_advisory_xact_lock(7301)`);
+    const [{ last }] = await tx.select({ last: max(s.transactions.ref) }).from(s.transactions);
+    const ref = `PM-${String(Number(last?.slice(3) ?? 0) + 1).padStart(4, "0")}`;
+    const [t] = await tx.insert(s.transactions).values({ ...rest, ref, createdBy: v.userId }).returning();
+    await tx.insert(s.mandates).values({ transactionId: t.id, investorId, contractRef, principal, effectiveFrom: input.startsOn });
+    await tx.insert(s.milestones).values(milestones.map((m) => ({ ...m, transactionId: t.id })));
+    await log(tx, v, t.id, "transaction.created", `Opened the record for ${owner.name}, financed by ${investor.name} with ${naira(principal)}`, { data: { investorId } });
+    return t;
+  });
+}
+
+/* ---- Reports: draft, verified, published, then only amended ---- */
+const checkMilestones = async (tx: Tx, transactionId: string, ids: string[]) => {
+  if (!ids.length) return;
+  const rows = await tx.select({ id: s.milestones.id }).from(s.milestones).where(and(eq(s.milestones.transactionId, transactionId), inArray(s.milestones.id, ids)));
+  if (rows.length !== new Set(ids).size) throw new Refused("A milestone does not belong to this transaction.");
+};
+async function addEvidence(tx: Tx, reportId: string, files: UploadFile[]) {
+  if (files.reduce((n, f) => n + f.bytes.length, 0) > MAX_UPLOAD) throw new Refused("Files can total 4 MB per save. Save, then add the rest.");
+  for (const f of files) {
+    const mime = sniff(f.bytes);
+    if (!mime) throw new Refused(`${f.name} is not a PDF, JPEG, PNG or WebP file.`);
+    await tx.insert(s.evidence).values({ reportId, name: f.name.replace(/[\r\n"\\/]/g, "_").slice(0, 160), mime, size: f.bytes.length, sha256: createHash("sha256").update(f.bytes).digest("hex"), bytes: f.bytes });
+  }
+}
+export async function saveDraft(db: Db, v: Viewer, where: { transactionId: string; reportId?: string }, raw: unknown, files: UploadFile[] = []) {
+  assertPrudent(v);
+  const { milestoneIds, ...input } = reportInput.parse(raw);
+  return db.transaction(async (tx) => {
+    const t = await lockTransaction(tx, where.transactionId);
+    await checkMilestones(tx, t.id, milestoneIds);
+    const fields = { ...input, tonnesToDate: input.tonnesToDate ?? null, tonnesDueByVisit: input.tonnesDueByVisit ?? null };
+    let id = where.reportId;
+    if (id) {
+      const changed = await tx.update(s.reports).set(fields).where(and(eq(s.reports.id, id), eq(s.reports.transactionId, t.id), eq(s.reports.status, "draft"))).returning({ id: s.reports.id });
+      if (!changed.length) throw new Refused("Only drafts can be edited. Amend the report instead.");
+      await tx.delete(s.reportMilestones).where(eq(s.reportMilestones.reportId, id));
+      await log(tx, v, t.id, "report.edited", `Edited the draft “${input.title}”`, { internal: true });
+    } else {
+      id = randomUUID();
+      await tx.insert(s.reports).values({ id, seriesId: id, transactionId: t.id, createdBy: v.userId, ...fields });
+      await log(tx, v, t.id, "report.drafted", `Drafted “${input.title}”`, { internal: true });
+    }
+    if (milestoneIds.length) await tx.insert(s.reportMilestones).values([...new Set(milestoneIds)].map((milestoneId) => ({ reportId: id, milestoneId })));
+    await addEvidence(tx, id, files);
+    return id;
+  });
+}
+export async function removeEvidence(db: Db, v: Viewer, evidenceId: string) {
+  assertPrudent(v);
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ name: s.evidence.name, status: s.reports.status, tx: s.reports.transactionId }).from(s.evidence).innerJoin(s.reports, eq(s.reports.id, s.evidence.reportId)).where(eq(s.evidence.id, evidenceId)).for("update");
+    if (!row) throw new Refused("That file is already gone.");
+    if (row.status !== "draft") throw new Refused("Evidence on a verified report cannot be removed.");
+    await tx.delete(s.evidence).where(eq(s.evidence.id, evidenceId));
+    await log(tx, v, row.tx, "evidence.removed", `Removed ${row.name} from a draft`, { internal: true });
+  });
+}
+const lockReport = async (tx: Tx, id: string) => {
+  const [r] = await tx.select().from(s.reports).where(eq(s.reports.id, id)).for("update");
+  if (!r) throw new Refused("That report no longer exists.");
+  return r;
+};
+export async function verifyReport(db: Db, v: Viewer, id: string) {
+  assertPrudent(v);
+  return db.transaction(async (tx) => {
+    const r = await lockReport(tx, id);
+    if (r.status !== "draft") throw new Refused("Only a draft can be verified.");
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.evidence).where(eq(s.evidence.reportId, id));
+    if (!n) throw new Refused("Attach at least one piece of evidence before verifying.");
+    await tx.update(s.reports).set({ status: "verified", verifiedBy: v.userId, verifiedAt: new Date() }).where(eq(s.reports.id, id));
+    await log(tx, v, r.transactionId, "report.verified", `Verified “${r.title}” (version ${r.version})`, { internal: true });
+  });
+}
+export async function returnToDraft(db: Db, v: Viewer, id: string) {
+  assertPrudent(v);
+  return db.transaction(async (tx) => {
+    const r = await lockReport(tx, id);
+    if (r.status !== "verified") throw new Refused("Only a verified, unpublished report can go back to draft.");
+    await tx.update(s.reports).set({ status: "draft", verifiedBy: null, verifiedAt: null }).where(eq(s.reports.id, id));
+    await log(tx, v, r.transactionId, "report.returned", `Sent “${r.title}” back to draft`, { internal: true });
+  });
+}
+export async function publishReport(db: Db, v: Viewer, id: string) {
+  assertPrudent(v);
+  return db.transaction(async (tx) => {
+    const r = await lockReport(tx, id);
+    await lockTransaction(tx, r.transactionId);
+    if (r.status !== "verified") throw new Refused("Verify the report before publishing it.");
+    if (r.amends) await tx.update(s.reports).set({ status: "superseded" }).where(eq(s.reports.id, r.amends));
+    await tx.update(s.reports).set({ status: "published", publishedBy: v.userId, publishedAt: new Date() }).where(eq(s.reports.id, id));
+    await log(tx, v, r.transactionId, r.amends ? "report.amended" : "report.published",
+      r.amends ? `Published version ${r.version} of “${r.title}”. Reason: ${r.amendmentReason}` : `Published “${r.title}”`, { data: { reportId: id } });
+    await assessRisk(tx, r.transactionId, v);
+    return r.transactionId;
+  });
+}
+export async function amendReport(db: Db, v: Viewer, id: string, reason: string) {
+  assertPrudent(v);
+  const why = text("Reason", 500).parse(reason);
+  return db.transaction(async (tx) => {
+    const r = await lockReport(tx, id);
+    if (r.status !== "published") throw new Refused("Only the current published version can be amended.");
+    const [open] = await tx.select({ id: s.reports.id }).from(s.reports).where(and(eq(s.reports.seriesId, r.seriesId), inArray(s.reports.status, ["draft", "verified"])));
+    if (open) throw new Refused("An amendment to this report is already in progress.");
+    const newId = randomUUID();
+    await tx.insert(s.reports).values({ id: newId, seriesId: r.seriesId, version: r.version + 1, amends: r.id, amendmentReason: why, transactionId: r.transactionId, title: r.title, visitedOn: r.visitedOn, location: r.location, findings: r.findings, tonnesToDate: r.tonnesToDate, tonnesDueByVisit: r.tonnesDueByVisit, createdBy: v.userId });
+    await tx.execute(sql`insert into report_milestones (report_id, milestone_id) select ${newId}::uuid, milestone_id from report_milestones where report_id = ${id}::uuid`);
+    await tx.execute(sql`insert into evidence (id, report_id, name, mime, size, sha256, bytes, uploaded_at) select gen_random_uuid(), ${newId}::uuid, name, mime, size, sha256, bytes, uploaded_at from evidence where report_id = ${id}::uuid`);
+    await log(tx, v, r.transactionId, "report.amendment_started", `Started version ${r.version + 1} of “${r.title}”. Reason: ${why}`, { internal: true });
+    return newId;
+  });
+}
+
+/* ---- Money ---- */
+export async function recordRepayment(db: Db, v: Viewer, raw: unknown) {
+  assertPrudent(v);
+  const input = repaymentInput.parse(raw);
+  return db.transaction(async (tx) => {
+    const [m] = await tx.select().from(s.mandates).where(eq(s.mandates.id, input.mandateId)).for("update");
+    if (!m || m.endedAt) throw new Refused("That investment is not active.");
+    const paid = await tx.select().from(s.repayments).where(eq(s.repayments.mandateId, m.id));
+    if (paid.some((p) => p.reference.toLowerCase() === input.reference.toLowerCase())) throw new Refused(`A repayment with reference ${input.reference} is already recorded.`);
+    const outstanding = m.principal - paid.reduce((n, p) => n + p.amount, 0);
+    if (input.amount > outstanding) throw new Refused(`That is more than the ${naira(outstanding)} still outstanding.`);
+    await tx.insert(s.repayments).values({ ...input, recordedBy: v.userId });
+    await log(tx, v, m.transactionId, "repayment.recorded", `Recorded a principal repayment of ${naira(input.amount)}. ${naira(outstanding - input.amount)} is still outstanding`, { data: { investorId: m.investorId } });
+    return { transactionId: m.transactionId, outstanding: outstanding - input.amount };
+  });
+}
+export async function endMandate(db: Db, v: Viewer, mandateId: string) {
+  assertPrudent(v);
+  return db.transaction(async (tx) => {
+    const [m] = await tx.select().from(s.mandates).where(eq(s.mandates.id, mandateId)).for("update");
+    if (!m || m.endedAt) throw new Refused("That access has already ended.");
+    const [{ paid }] = await tx.select({ paid: sql<string>`coalesce(sum(${s.repayments.amount}),0)` }).from(s.repayments).where(eq(s.repayments.mandateId, m.id));
+    if (m.principal - Number(paid) > 0) throw new Refused("Access stays in force while principal is outstanding.");
+    await tx.update(s.mandates).set({ endedAt: new Date() }).where(eq(s.mandates.id, m.id));
+    await log(tx, v, m.transactionId, "access.ended", "Ended the investor’s access: the contract is fully repaid", { data: { investorId: m.investorId } });
+    return m.transactionId;
+  });
+}
+
+/* ---- Risk ---- */
+type Finding = { key: string; kind: "procurement_shortfall" | "price_drop" | "milestone_overdue"; severity: Severity; title: string; detail: string; measured?: number; threshold?: number };
+async function settle(tx: Tx, transactionId: string, prefix: string, found: Finding | null, v: Viewer | null) {
+  const [old] = await tx.select().from(s.alerts).where(eq(s.alerts.dedupeKey, prefix)).for("update");
+  if (!found) {
+    if (old && old.status !== "resolved") {
+      await tx.update(s.alerts).set({ status: "resolved", resolvedAt: new Date() }).where(eq(s.alerts.id, old.id));
+      await log(tx, null, transactionId, "alert.cleared", `Cleared the alert “${old.title}”: back within the agreed limit`);
+    }
+    return;
+  }
+  const values = { severity: found.severity, title: found.title, detail: found.detail, measuredPct: found.measured ?? null, thresholdPct: found.threshold ?? null };
+  if (!old) {
+    await tx.insert(s.alerts).values({ transactionId, dedupeKey: found.key, kind: found.kind, ...values });
+    await log(tx, null, transactionId, "alert.raised", `Raised an alert automatically: ${found.title}`);
+  } else if (old.status !== "resolved") {
+    await tx.update(s.alerts).set(values).where(eq(s.alerts.id, old.id));
+  } else if ((found.measured ?? 0) > (old.measuredPct ?? 0)) {
+    // A closed alert only comes back if things got worse than when it was closed.
+    await tx.update(s.alerts).set({ ...values, status: "open", resolvedAt: null, raisedAt: new Date() }).where(eq(s.alerts.id, old.id));
+    await log(tx, null, transactionId, "alert.reopened", `Reopened an alert automatically: ${found.title}`);
+  }
+}
+/** Runs every rule for one transaction. Reads published reports only. */
+export async function assessRisk(tx: Tx, transactionId: string, v: Viewer | null = null) {
+  const t = await lockTransaction(tx, transactionId);
+  const [count] = await tx.select().from(s.reports).where(and(eq(s.reports.transactionId, t.id), eq(s.reports.status, "published"), sql`${s.reports.tonnesToDate} is not null`)).orderBy(desc(s.reports.visitedOn), desc(s.reports.publishedAt)).limit(1);
+  const due = count?.tonnesDueByVisit ?? t.expectedTonnes;
+  const short = count ? procurementRisk(due, count.tonnesToDate!, t.shortfallThresholdPct) : null;
+  await settle(tx, t.id, `shortfall:${t.id}`, short && {
+    key: `shortfall:${t.id}`, kind: "procurement_shortfall", severity: short.severity,
+    title: `Procurement is ${pct(short.pct)} short`,
+    detail: `Prudent counted ${tonnesText(count.tonnesToDate!)} on ${day(count.visitedOn)}, against ${tonnesText(due)} due. The agreed limit is ${pct(t.shortfallThresholdPct)}.`,
+    measured: short.pct, threshold: t.shortfallThresholdPct,
+  }, v);
+
+  const [latest] = await tx.select().from(s.pricePoints).where(eq(s.pricePoints.commodityId, t.commodityId)).orderBy(desc(s.pricePoints.asOf)).limit(1);
+  let drop: Finding | null = null;
+  if (latest) {
+    const from = new Date(latest.asOf.getTime() - 30 * 86_400_000);
+    const [first] = await tx.select().from(s.pricePoints).where(and(eq(s.pricePoints.commodityId, t.commodityId), eq(s.pricePoints.source, latest.source), gte(s.pricePoints.asOf, from))).orderBy(asc(s.pricePoints.asOf)).limit(1);
+    const risk = first && first.id !== latest.id ? priceRisk(first.perTonne, latest.perTonne, t.priceDropThresholdPct) : null;
+    if (risk) drop = { key: `price:${t.id}`, kind: "price_drop", severity: risk.severity, title: `Market price is down ${pct(risk.pct)}`, detail: `${latest.source} moved from ${day(first.asOf)} to ${day(latest.asOf)}. The agreed limit is ${pct(t.priceDropThresholdPct)}.`, measured: risk.pct, threshold: t.priceDropThresholdPct };
+  }
+  await settle(tx, t.id, `price:${t.id}`, drop, v);
+
+  const all = await tx.select().from(s.milestones).where(eq(s.milestones.transactionId, t.id));
+  const done = new Set((await tx.select({ id: s.reportMilestones.milestoneId }).from(s.reportMilestones).innerJoin(s.reports, eq(s.reports.id, s.reportMilestones.reportId)).where(and(eq(s.reports.transactionId, t.id), eq(s.reports.status, "published")))).map((r) => r.id));
+  for (const m of all) {
+    const late = m.dueOn < today() && !done.has(m.id);
+    await settle(tx, t.id, `milestone:${m.id}`, late ? { key: `milestone:${m.id}`, kind: "milestone_overdue", severity: "watch", title: `“${m.title}” is overdue`, detail: `It was due on ${day(m.dueOn)} and no published report confirms it.` } : null, v);
+  }
+}
+export async function assessAll(db: Db) {
+  const ids = await db.select({ id: s.transactions.id }).from(s.transactions);
+  for (const { id } of ids) await db.transaction((tx) => assessRisk(tx, id));
+}
+export async function raiseAlert(db: Db, v: Viewer, transactionId: string, raw: unknown) {
+  assertPrudent(v);
+  const input = manualAlertInput.parse(raw);
+  return db.transaction(async (tx) => {
+    await lockTransaction(tx, transactionId);
+    await tx.insert(s.alerts).values({ transactionId, dedupeKey: `manual:${randomUUID()}`, kind: "manual", ...input });
+    await log(tx, v, transactionId, "alert.raised", `Raised an alert: ${input.title}`);
+  });
+}
+export async function recommend(db: Db, v: Viewer, raw: unknown) {
+  assertPrudent(v);
+  const input = recommendationInput.parse(raw);
+  return db.transaction(async (tx) => {
+    const [a] = await tx.select().from(s.alerts).where(eq(s.alerts.id, input.alertId)).for("update");
+    if (!a) throw new Refused("That alert no longer exists.");
+    if (a.status === "resolved") throw new Refused("That alert is already closed.");
+    await tx.insert(s.recommendations).values({ ...input, createdBy: v.userId });
+    await tx.update(s.alerts).set({ status: "mitigating" }).where(eq(s.alerts.id, a.id));
+    await log(tx, v, a.transactionId, "recommendation.added", `Recommended to ${input.owner}: ${input.action}`);
+    return a.transactionId;
+  });
+}
+export async function resolveAlert(db: Db, v: Viewer, id: string) {
+  assertPrudent(v);
+  return db.transaction(async (tx) => {
+    const [a] = await tx.select().from(s.alerts).where(eq(s.alerts.id, id)).for("update");
+    if (!a || a.status === "resolved") throw new Refused("That alert is already closed.");
+    await tx.update(s.alerts).set({ status: "resolved", resolvedAt: new Date() }).where(eq(s.alerts.id, id));
+    await log(tx, v, a.transactionId, "alert.closed", `Closed the alert “${a.title}”`);
+    return a.transactionId;
+  });
+}

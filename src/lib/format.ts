@@ -1,0 +1,23 @@
+const nf = (max: number, min = 0) => new Intl.NumberFormat("en-NG", { maximumFractionDigits: max, minimumFractionDigits: min });
+
+/** Compact for headlines: ₦130m, ₦1.25bn. */
+export function naira(kobo: number) {
+  const n = kobo / 100, a = Math.abs(n);
+  if (a >= 1e9) return `₦${nf(2).format(n / 1e9)}bn`;
+  if (a >= 1e6) return `₦${nf(2).format(n / 1e6)}m`;
+  return `₦${nf(0).format(n)}`;
+}
+export const nairaFull = (kobo: number) => `₦${nf(2).format(kobo / 100)}`;
+export const tonnesText = (t: number) => `${nf(3).format(t)} t`;
+export const pct = (n: number) => `${nf(1).format(n)}%`;
+export const money = (n: number, currency: string) =>
+  currency === "NGN" ? `₦${nf(0).format(n)}` : currency === "USD" ? `$${nf(2).format(n)}` : currency === "USX" ? `${nf(2).format(n)}¢` : `${nf(2).format(n)} ${currency}`;
+
+const TZ = "Africa/Lagos";
+/** Plain dates ("2026-12-23") must not shift across time zones. */
+const asDate = (d: Date | string) => (typeof d === "string" ? new Date(d.length === 10 ? `${d}T12:00:00Z` : d) : d);
+export const day = (d: Date | string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: TZ }).format(asDate(d));
+export const dayShort = (d: Date | string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: TZ }).format(asDate(d));
+export const when = (d: Date | string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TZ }).format(asDate(d));
+export const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
