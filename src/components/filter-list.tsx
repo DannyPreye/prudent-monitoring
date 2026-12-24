@@ -6,11 +6,13 @@ export type FilterItem = { key: string; /** Everything a search should match. */
 
 /** Finds things in a list as people type. The rows arrive ready made, so nothing has to load again. */
 export function FilterList({ items, groups = [], search, empty = "Nothing matches that.", className = "rows" }: { items: FilterItem[]; groups?: { id: string; label: string }[]; search?: string; empty?: string; className?: string }) {
-  const [q, setQ] = useState(""), [group, setGroup] = useState("");
+  const [q, setQ] = useState(""), [asked, setGroup] = useState("");
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const inGroup = (i: FilterItem, g: string) => !g || i.groups?.includes(g);
-  const shown = items.filter((i) => inGroup(i, group) && words.every((w) => i.text.toLowerCase().includes(w)));
   const choices = groups.filter((g) => items.some((i) => inGroup(i, g.id)));
+  // A group that has emptied loses its button, so the list goes back to showing everything.
+  const group = choices.some((g) => g.id === asked) ? asked : "";
+  const shown = items.filter((i) => inGroup(i, group) && words.every((w) => i.text.toLowerCase().includes(w)));
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4 sm:px-6">
@@ -33,7 +35,7 @@ export function FilterList({ items, groups = [], search, empty = "Nothing matche
         )}
       </div>
       <p role="status" className="sr-only">{q || group ? `${shown.length} shown` : ""}</p>
-      {shown.length ? <div className={className}>{shown.map((i) => <div key={i.key}>{i.node}</div>)}</div> : <p className="px-6 py-10 text-center text-soft">{empty}</p>}
+      {shown.length ? <ul className={className}>{shown.map((i) => <li key={i.key}>{i.node}</li>)}</ul> : <p className="px-6 py-10 text-center text-soft">{empty}</p>}
     </>
   );
 }

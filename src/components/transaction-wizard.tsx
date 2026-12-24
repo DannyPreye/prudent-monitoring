@@ -30,10 +30,10 @@ function problemsIn(values: Record<string, unknown>): Record<string, string> {
   return r.success ? {} : Object.fromEntries(r.error.issues.map((i) => [i.path.join("."), i.message]).reverse());
 }
 
-export function TransactionWizard({ investees, investors, commodities }: { investees: Option[]; investors: Option[]; commodities: (Option & { slug: string })[] }) {
+export function TransactionWizard({ start, investees, investors, commodities }: { /** Answers that are already known. */ start?: Record<string, string>; investees: Option[]; investors: Option[]; commodities: (Option & { slug: string })[] }) {
   const form = useRef<HTMLFormElement>(null), heading = useRef<HTMLHeadingElement>(null), { state, send, pending } = useSend(createTransaction, { form });
   const [step, setStep] = useState(0), [found, setFound] = useState<Record<string, string>>({}), [seen, setSeen] = useState(state.n);
-  const [f, setF] = useState<Record<string, string>>({ shortfallThresholdPct: "10", priceDropThresholdPct: "10" });
+  const [f, setF] = useState<Record<string, string>>({ shortfallThresholdPct: "10", priceDropThresholdPct: "10", ...start });
   const [rows, setRows] = useState<MilestoneRow[]>([{ key: 1, title: "", dueOn: "" }, { key: 2, title: "", dueOn: "" }]);
   const [adding, setAdding] = useState<Adding | null>(null), [made, setMade] = useState<Record<Adding, Option[]>>({ investee: [], investor: [], commodity: [] });
   const lists = { investee: [...investees, ...made.investee], investor: [...investors, ...made.investor], commodity: [...commodities, ...made.commodity] };

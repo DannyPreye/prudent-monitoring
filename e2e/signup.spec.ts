@@ -88,6 +88,7 @@ test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", 
     await expect(heading(page)).toHaveText("You are signed up");
     await fits(page);
     await expect(main(page).getByText(`You will get an email at ${email} when it is done.`)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Testing this app?" })).toBeVisible();
     for (const path of ["/team", "/businesses"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/$/);
@@ -134,9 +135,13 @@ test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", 
     await other.getByRole("button", { name: "Confirm this business" }).click();
     await expect(other.getByText(`${farm} is confirmed.`)).toBeVisible();
     await expect(main(other).getByText("Called the number in the register")).toBeVisible();
-    await other.goto("/transactions/new");
-    await expect(choices).toHaveCount(1);
+    await main(other).getByRole("link", { name: "Open a transaction" }).click();
+    await expect(other.getByLabel("Investee", { exact: true }).locator("option:checked")).toHaveText(farm);
+  });
 
+  await test.step("the person who was waiting sees it when they come back to the page", async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(heading(page)).toHaveText("You are ready to go");
     await page.goto((await mailed(email, `${farm} is confirmed`)).url!);
     await expect(heading(page)).toHaveText("You are ready to go");
   });

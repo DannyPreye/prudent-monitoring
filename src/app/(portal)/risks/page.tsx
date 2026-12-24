@@ -13,7 +13,7 @@ export default async function Risks() {
   const [risks, markets] = await Promise.all([listRisks(db, v), listMarkets(db, v, list)]);
   const open = risks.filter((r) => r.status !== "resolved"), closed = risks.filter((r) => r.status === "resolved"), heavy = v.role === "investor" ? concentration(list) : null;
   const signs = [...(heavy ? [{ s: heavy, about: undefined }] : []), ...list.flatMap((t) => earlySigns(t, markets.find((m) => m.commodity.id === t.commodityId)).map((s) => ({ s, about: { href: `/transactions/${t.id}`, label: `${t.owner.name}, ${t.title}` } })))];
-  const partiesTo = (id: string) => { const t = list.find((x) => x.id === id)!; return [t.owner.name, ...t.investors.filter((i) => !i.endedAt).map((i) => i.name)]; };
+  const partiesTo = (id: string) => { const t = list.find((x) => x.id === id); return t ? [t.owner.name, ...t.investors.filter((i) => !i.endedAt).map((i) => i.name)] : []; };
   return (
     <>
       <PageHead title="Risks" sub={signs.length ? `${riskWords(open.length)}, and ${plural(signs.length, "early sign")} to watch.` : `${riskWords(open.length)}.`} />

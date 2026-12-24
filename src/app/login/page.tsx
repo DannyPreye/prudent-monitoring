@@ -12,7 +12,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const { confirmed, to } = await searchParams, next = insidePath(to);
   await onlySignedOut(next);
   return (
-    <Door title="Sign in" intro="See what was agreed, what has been counted, and what needs attention.">
+    <Door title="Sign in" intro="Prudent’s team, investors and investees all sign in here. Your account decides which portal opens.">
       {confirmed && <p role="status" className="say"><Icon name="check" size={18} className="mt-0.5" />Your email is confirmed. Sign in to carry on.</p>}
       <ActionForm action={signIn} submit="Sign in" inline wide>
         {/* The page they were heading for, such as one linked from an email. */}

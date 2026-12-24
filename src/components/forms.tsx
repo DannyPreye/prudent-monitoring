@@ -14,12 +14,13 @@ export const Options = ({ of, prompt }: { of: Option[]; prompt?: string }) => (
 
 /* ---- Money ---- */
 export function RepaymentForm({ investors }: { investors: (Option & { outstanding: number })[] }) {
-  const [id, setId] = useState(investors[0].id), from = investors.find((i) => i.id === id)!;
+  // Whoever was chosen leaves the list once they are repaid in full.
+  const [id, setId] = useState(investors[0].id), from = investors.find((i) => i.id === id) ?? investors[0];
   return (
     <ActionForm action={recordRepayment} submit="Record repayment">
       {investors.length > 1 ? (
-        <Field as="select" label="Paid to" name="mandateId" value={id} onChange={(e) => setId(e.target.value)}><Options of={investors} /></Field>
-      ) : <input type="hidden" name="mandateId" value={id} />}
+        <Field as="select" label="Paid to" name="mandateId" value={from.id} onChange={(e) => setId(e.target.value)}><Options of={investors} /></Field>
+      ) : <input type="hidden" name="mandateId" value={from.id} />}
       <Field label="Amount, in naira" name="amount" inputMode="numeric" amount="naira" hint={`Up to ${nairaFull(from.outstanding)}. Principal only.`} />
       <Field label="Date paid" name="paidOn" type="date" max={today()} />
       <Field label="Bank reference" name="reference" hint="Each reference can be used once, so a payment is never counted twice." />
