@@ -76,7 +76,7 @@ Every email is a React Email template in `src/emails`, with a plain-text version
 
 Set `RESEND_API_KEY` and `EMAIL_FROM` to send through Resend. `pnpm run mail you@example.com` sends a test and says what happened. A send that fails briefly is tried again, never twice to the same person. The sign-up page only says "sent" when Resend accepted the email.
 
-**`onboarding@resend.dev` is Resend's test sender: it only reaches the email address of the Resend account owner.** Everyone else carries on without confirming, and Prudent sees that their address is unconfirmed. To reach everyone, verify a domain at Resend and set `EMAIL_FROM` to an address on it. Confirmation is then required again, with no code change.
+The live site sends from `prudent.danielolawoyin.com`, a domain verified at Resend, so its emails reach anyone and new people must confirm their address. For a copy of your own, verify a domain too. `onboarding@resend.dev`, Resend's test sender, also works, but it only reaches the owner of the Resend account. Everyone else is told so and carries on, and Prudent sees that their address is unconfirmed.
 
 Without Resend, `EMAIL_OUTBOX` writes emails to a file locally, and `pnpm run mail` shows the latest. With neither, new people also carry on unconfirmed, and "forgot password" says email is not set up.
 
@@ -133,7 +133,7 @@ Claude Code (Claude Opus) wrote most of the code, tests and documents, researche
 
 - Require a second person to verify. Split the Prudent role further than admin and staff.
 - Move evidence to object storage with virus scanning; the current limit is 4 MB per save.
-- A verified sending domain, and a queue. Until then email only reaches the owner of the Resend account.
+- A queue for emails, so that none is lost if Resend is down.
 - Two-step sign-in, at least for Prudent's team.
 - A licensed price feed with an agreement, in place of the unofficial one.
 - Postgres row-level security as a second barrier behind the access rule.

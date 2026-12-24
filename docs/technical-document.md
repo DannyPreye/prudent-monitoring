@@ -87,7 +87,7 @@ I used one AI tool, Claude Code (Claude Opus), from start to finish.
 
 ## 6. Known limits
 
-- **Email:** it uses Resend's test sender, which reaches only the owner of the Resend account. Everyone else carries on without confirming their address, and Prudent can see that. A verified domain fixes this with no change to the code.
+- **Email:** Resend's free plan sends up to 100 emails a day. Nothing is sent to the six sample accounts, because their addresses are made up.
 - **Sesame:** its price has to be entered by hand, and is marked outdated after seven days.
 - **Lithium:** the price is for refined carbonate, not ore, so it is shown as a benchmark only.
 - **Yahoo Finance** has no official public API, so that feed could change without notice.
@@ -97,7 +97,7 @@ I used one AI tool, Claude Code (Claude Opus), from start to finish.
 ## 7. Before real use
 
 1. A second person must verify a report before it is published.
-2. A verified email domain, and a queue so that no message is lost.
+2. A queue for emails, so that no message is lost.
 3. Two-step sign-in, at least for Prudent's team.
 4. Evidence in private file storage, with virus scanning.
 5. Access rules inside the database too (row-level security), as a second lock behind the app's own.

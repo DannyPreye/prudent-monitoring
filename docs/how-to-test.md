@@ -36,9 +36,9 @@ Sign in as Prudent.
 
 A new business sees no records until Prudent has checked it. You can play both parts.
 
-1. In a private window, choose "Create an account" and follow the steps.
-2. The page then says that Prudent is checking your business. The confirmation email may not reach you, because email is in test mode. You can carry on without it.
-3. In the Prudent window, open **Home**. Next to the new business, choose **Check the business**.
+1. In a private window, choose "Create an account". Use an email address you can open.
+2. Open the link in the confirmation email, then follow the steps. If the email is not there after a minute, check the spam folder.
+3. The page then says that Prudent is checking your business. In the Prudent window, open **Home**. Next to the new business, choose **Check the business**.
 4. Write how you checked it. A few words will do for a test. Choose **Confirm this business**.
 5. Choose **Open a transaction**, and go back to the private window to see it arrive.
 

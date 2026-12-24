@@ -5,10 +5,11 @@ import { ActionForm, Choices, Field } from "@/components/form";
 import { Icon, type IconName } from "@/components/icons";
 import { Stack, StackKey } from "@/components/stack";
 import { Steps } from "@/components/steps";
+import { Notice } from "@/components/ui";
 import { getDb } from "@/db";
 import { chooseSide, finishWelcome, resendVerification, saveBusiness, signOut } from "@/server/actions";
 import { currentPerson } from "@/server/auth";
-import { mustConfirm } from "@/server/mail";
+import { mustConfirm, testSender } from "@/server/mail";
 import { linkWaiting } from "@/server/people";
 
 export const metadata = { title: "Welcome" };
@@ -65,10 +66,20 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
           label="Setting up"
           items={LABELS.map((label, i) => ({
             label,
-            state: i < step ? "done" : i === step ? "now" : "next",
-            note: i === 0 && skipped ? "Not confirmed. We could not email you." : undefined,
+            state: i === 0 && skipped ? "missed" : i < step ? "done" : i === step ? "now" : "next",
+            note: i === 0 && skipped ? "Not confirmed" : undefined,
           }))}
         />
+        {step === 1 && skipped && (
+          <div className="mx-auto mt-8 -mb-3 max-w-3xl">
+            <Notice tone="wait" icon="mail" title="We could not email you, and you can carry on">
+              <p className="[overflow-wrap:anywhere]">
+                {testSender() ? "Email is in test mode on this site, so no" : "No"} confirmation link could reach{" "}
+                {p.email}. Prudent will see that your address is not confirmed.
+              </p>
+            </Notice>
+          </div>
+        )}
         <section className="card mx-auto mt-8 max-w-3xl p-6 sm:p-9">
           <h1>{title}</h1>
           <p className="mt-2 mb-7 text-soft [overflow-wrap:anywhere]">{intro}</p>
