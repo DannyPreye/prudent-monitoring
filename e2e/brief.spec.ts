@@ -525,7 +525,7 @@ test.describe("6. Records", () => {
   test("a draft changes nothing for the parties", async () => {
     for (const [who, business] of [["Investor A", "Horizon Trading"], ["Horizon Trading", "Soybeans for local crushers"]] as const) {
       await openTransaction(at[who], business);
-      await expect(main(at[who]).getByText("No count has been published yet")).toBeVisible();
+      await expect(main(at[who]).getByText("No count has been published yet").first()).toBeVisible();
       await expect(main(at[who]).getByText("Nothing published yet")).toBeVisible();
     }
     await at.Prudent.goto("/reports");

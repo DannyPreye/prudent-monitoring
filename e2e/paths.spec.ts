@@ -5,7 +5,8 @@ import { as, heading, inMenu, main, openTransaction, panel, section } from "./he
 test("each job on Prudent's home page opens the right form in one click", async ({ page }) => {
   await as(page, "Prudent");
   const jobs = main(page).getByRole("list").first();
-  await jobs.getByRole("link", { name: "Recommend an action" }).click();
+  // The most serious risk comes first.
+  await jobs.getByRole("link", { name: "Recommend an action" }).first().click();
   await expect(panel(page).getByText(/Procurement is 20% short/)).toBeVisible();
   await expect(panel(page).getByLabel("What should happen")).toBeFocused();
   await page.goto("/");
