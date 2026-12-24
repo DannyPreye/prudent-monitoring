@@ -105,36 +105,42 @@ export function MilestoneFields({
       <ol className="grid gap-4">
         {rows.map((r, i) => {
           const at = filled.indexOf(r),
-            stays = !!r.id && locked.includes(r.id);
+            stays = !!r.id && locked.includes(r.id),
+            removable = rows.length > 1 && !stays;
           return (
             <li
               key={r.key}
-              className="grid gap-3 rounded-xl border border-line bg-sunk p-4 sm:grid-cols-[minmax(0,1fr)_170px_44px]"
+              className="grid grid-cols-[minmax(0,1fr)_44px] gap-3 rounded-xl border border-line bg-sunk p-4 sm:grid-cols-[minmax(0,1fr)_170px_44px]"
             >
               <input type="hidden" name="milestoneId" value={r.id ?? ""} />
-              <Field
-                label={`Milestone ${i + 1}`}
-                name="milestoneTitle"
-                problem={`milestones.${at}.title`}
-                value={r.title}
-                placeholder={EXAMPLES[i] ?? "What has to happen"}
-                onChange={(e) => set(r.key, { title: e.target.value })}
-                hint={stays ? "Part of a report, so it stays" : undefined}
-              />
-              <Field
-                label="Due"
-                name="milestoneDue"
-                type="date"
-                min={from || undefined}
-                max={to || undefined}
-                problem={`milestones.${at}.dueOn`}
-                value={r.dueOn}
-                onChange={(e) => set(r.key, { dueOn: e.target.value })}
-              />
-              {rows.length > 1 && !stays && (
+              <div className="col-span-2 sm:col-span-1">
+                <Field
+                  label={`Milestone ${i + 1}`}
+                  name="milestoneTitle"
+                  problem={`milestones.${at}.title`}
+                  value={r.title}
+                  placeholder={EXAMPLES[i] ?? "What has to happen"}
+                  onChange={(e) => set(r.key, { title: e.target.value })}
+                  hint={stays ? "Part of a report, so it stays" : undefined}
+                />
+              </div>
+              {/* On a phone the button to remove it sits beside the date, or the date takes the whole row. */}
+              <div className={removable ? "" : "col-span-2 sm:col-span-1"}>
+                <Field
+                  label="Due"
+                  name="milestoneDue"
+                  type="date"
+                  min={from || undefined}
+                  max={to || undefined}
+                  problem={`milestones.${at}.dueOn`}
+                  value={r.dueOn}
+                  onChange={(e) => set(r.key, { dueOn: e.target.value })}
+                />
+              </div>
+              {removable && (
                 <button
                   type="button"
-                  className="grid size-11 place-items-center self-start rounded-xl text-soft hover:bg-line hover:text-risk sm:mt-[27px]"
+                  className="grid size-11 place-items-center self-start rounded-xl text-soft hover:bg-line hover:text-risk mt-[27px]"
                   aria-label={`Remove milestone ${i + 1}`}
                   title="Remove"
                   onClick={() => onChange(rows.filter((x) => x.key !== r.key))}
