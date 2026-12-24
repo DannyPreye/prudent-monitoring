@@ -16,9 +16,22 @@ export default async function NewReport({ params }: { params: Promise<{ id: stri
     <>
       <PageHead back={{ href: `/transactions/${t.id}`, label: t.title }} title="Write a report" />
       <div className="mb-6">
-        <Steps label="Progress of this report" items={[{ label: "Draft", note: "Write what you found", state: "now" }, { label: "Verified", note: "Check it against the evidence", state: "next" }, { label: "Published", note: `${readers} can see it`, state: "next" }]} />
+        <Steps
+          label="Progress of this report"
+          items={[
+            { label: "Draft", note: "Write what you found", state: "now" },
+            { label: "Verified", note: "Check it against the evidence", state: "next" },
+            { label: "Published", note: `${readers} can see it`, state: "next" },
+          ]}
+        />
       </div>
-      <ReportForm transactionId={t.id} readers={readers} expected={t.expectedTonnes} limit={t.shortfallThresholdPct} milestones={t.milestones.map(({ id, title, done }) => ({ id, title, done }))} />
+      <ReportForm
+        transactionId={t.id}
+        readers={readers}
+        expected={t.expectedTonnes}
+        limit={t.shortfallThresholdPct}
+        milestones={t.milestones.map(({ id, title, done }) => ({ id, title, done }))}
+      />
     </>
   );
 }

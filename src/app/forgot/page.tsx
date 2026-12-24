@@ -10,8 +10,14 @@ export default async function Forgot() {
   await onlySignedOut();
   return (
     <Door title="Forgot your password?" intro="Enter your email and we will send you a link to choose a new one.">
-      <ActionForm action={forgotPassword} submit="Send me a link" inline wide><Field label="Email" name="email" type="email" autoComplete="username" /></ActionForm>
-      <p className="border-t border-line pt-5"><Link className="link" href="/login">Back to sign in</Link></p>
+      <ActionForm action={forgotPassword} submit="Send me a link" inline wide>
+        <Field label="Email" name="email" type="email" autoComplete="username" />
+      </ActionForm>
+      <p className="border-t border-line pt-5">
+        <Link className="link" href="/login">
+          Back to sign in
+        </Link>
+      </p>
     </Door>
   );
 }

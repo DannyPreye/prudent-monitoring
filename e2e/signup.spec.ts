@@ -5,9 +5,13 @@ const PRUDENT = "desk@prudent.example";
 
 test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", async ({ page, browser }) => {
   await page.setViewportSize({ width: 360, height: 780 });
-  const stamp = Date.now(), email = `bola-${stamp}@farm.example`, farm = `Bola Farms ${stamp}`;
-  const first = "copper lantern river", second = "window basket orange";
-  const pass = page.getByLabel("Password", { exact: true }), confirm = page.getByLabel("Confirm password", { exact: true });
+  const stamp = Date.now(),
+    email = `bola-${stamp}@farm.example`,
+    farm = `Bola Farms ${stamp}`;
+  const first = "copper lantern river",
+    second = "window basket orange";
+  const pass = page.getByLabel("Password", { exact: true }),
+    confirm = page.getByLabel("Confirm password", { exact: true });
 
   await test.step("sign up, with the password rules explained on the way", async () => {
     await page.goto("/");
@@ -24,7 +28,12 @@ test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", 
     await confirm.fill("copper lantern rivet");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByText("The two passwords do not match.").first()).toBeVisible();
-    for (const [typed, says] of [["short", "Too short."], ["password1234", "Too easy to guess."], ["Bola Ade 2026!", "Too easy to guess."], [first, "Strong."]]) {
+    for (const [typed, says] of [
+      ["short", "Too short."],
+      ["password1234", "Too easy to guess."],
+      ["Bola Ade 2026!", "Too easy to guess."],
+      [first, "Strong."],
+    ]) {
       await pass.fill(typed);
       await expect(page.getByText(says)).toBeVisible();
     }
@@ -114,12 +123,17 @@ test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", 
     await other.getByLabel("Password", { exact: true }).fill(process.env.DEMO_PASSWORD!);
     await other.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(heading(other)).toHaveText(farm);
-    const check = other.url(), choices = other.getByLabel("Investee", { exact: true }).locator("option", { hasText: farm });
+    const check = other.url(),
+      choices = other.getByLabel("Investee", { exact: true }).locator("option", { hasText: farm });
 
     await other.goto("/transactions/new");
     await expect(choices).toHaveCount(0);
     await other.goto("/");
-    await main(other).getByRole("listitem").filter({ hasText: farm }).getByRole("link", { name: "Check the business" }).click();
+    await main(other)
+      .getByRole("listitem")
+      .filter({ hasText: farm })
+      .getByRole("link", { name: "Check the business" })
+      .click();
     await other.waitForURL(check);
     await expect(other.getByText("The email address works")).toBeVisible();
     await expect(other.getByRole("link", { name: "Open the CAC register" })).toHaveAttribute("href", /cac\.gov\.ng/);

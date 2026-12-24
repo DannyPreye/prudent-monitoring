@@ -57,7 +57,8 @@ test("the eight steps in the brief, through all three portals", async ({ page })
     await page.getByRole("button", { name: "Save draft" }).click();
     await expect(page.getByText("Draft saved.")).toBeVisible();
   });
-  const report = page.url(), file = (await page.getByRole("link", { name: /count\.pdf/ }).getAttribute("href"))!;
+  const report = page.url(),
+    file = (await page.getByRole("link", { name: /count\.pdf/ }).getAttribute("href"))!;
 
   await test.step("4. Prudent verifies it, and nobody outside sees anything yet", async () => {
     await page.getByRole("button", { name: "Save and verify" }).click();
@@ -74,13 +75,19 @@ test("the eight steps in the brief, through all three portals", async ({ page })
     await as(page, "Prudent");
     await page.goto(report);
     await page.getByRole("button", { name: "Publish to both parties" }).click();
-    await expect(page.getByText(/^Published\. Horizon Trading and Investor B can see it now\. 1 alert open\./)).toBeVisible();
+    await expect(
+      page.getByText(/^Published\. Horizon Trading and Investor B can see it now\. 1 alert open\./),
+    ).toBeVisible();
   });
 
   await test.step("5 and 6. Both dashboards change, and the shortfall raises an alert by itself", async () => {
     for (const who of ["Investor B", "Horizon Trading"]) {
       await as(page, who);
-      await expect(main(page).getByText(/Procurement is 20% short/).first()).toBeVisible();
+      await expect(
+        main(page)
+          .getByText(/Procurement is 20% short/)
+          .first(),
+      ).toBeVisible();
       await page.goto(record);
       await expect(main(page).getByText("counted of 50 t agreed")).toBeVisible();
       await expect(main(page).getByText("20% short of what was due on 20 Dec 2026")).toBeVisible();
@@ -140,7 +147,18 @@ test("the eight steps in the brief, through all three portals", async ({ page })
 });
 
 test("signed-out visitors reach nothing, and wrong passwords are refused", async ({ page }) => {
-  for (const path of ["/", "/welcome", "/transactions", "/reports", "/risks", "/market", "/businesses", "/team", "/activity", "/account"]) {
+  for (const path of [
+    "/",
+    "/welcome",
+    "/transactions",
+    "/reports",
+    "/risks",
+    "/market",
+    "/businesses",
+    "/team",
+    "/activity",
+    "/account",
+  ]) {
     await page.goto(path);
     await expect(page).toHaveURL(/login/);
   }

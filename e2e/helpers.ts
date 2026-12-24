@@ -23,7 +23,8 @@ export const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 export const panel = (page: Page) => page.getByRole("dialog");
 export const section = (page: Page, name: string) => page.getByRole("tab", { name });
 export const main = (page: Page) => page.getByRole("main");
-export const inMenu = (page: Page, name: string | RegExp) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name });
+export const inMenu = (page: Page, name: string | RegExp) =>
+  page.getByRole("navigation", { name: "Main" }).getByRole("link", { name });
 
 /** Opens a transaction from the list, by the name of its business. */
 export const openTransaction = async (page: Page, business: string) => {
@@ -35,7 +36,9 @@ export const openTransaction = async (page: Page, business: string) => {
 type Mail = { to: string; subject: string; url?: string };
 const inbox = (to: string, subject: string): Mail[] => {
   try {
-    const lines = readFileSync(`.data-e2e/${process.env.E2E_PORT ?? "3211"}.jsonl`, "utf8").trim().split("\n");
+    const lines = readFileSync(`.data-e2e/${process.env.E2E_PORT ?? "3211"}.jsonl`, "utf8")
+      .trim()
+      .split("\n");
     return lines.map((l) => JSON.parse(l) as Mail).filter((m) => m.to === to && m.subject === subject);
   } catch {
     return [];

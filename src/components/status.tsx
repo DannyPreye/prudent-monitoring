@@ -12,7 +12,11 @@ const REPORT = {
 export type ReportStatus = keyof typeof REPORT;
 export function ReportChip({ status }: { status: ReportStatus }) {
   const [tone, icon, label] = REPORT[status];
-  return <Chip tone={tone} icon={icon}>{label}</Chip>;
+  return (
+    <Chip tone={tone} icon={icon}>
+      {label}
+    </Chip>
+  );
 }
 
 const HEALTH = {
@@ -25,6 +29,10 @@ const HEALTH = {
 } satisfies Record<Health, Look>;
 export function HealthChip({ is }: { is: Health }) {
   const [tone, icon, label] = HEALTH[is];
-  return <Chip tone={tone} icon={icon}>{label}</Chip>;
+  return (
+    <Chip tone={tone} icon={icon}>
+      {label}
+    </Chip>
+  );
 }
 export const toneOf = (severity: "watch" | "high" | "critical"): Tone => HEALTH[severity][0];

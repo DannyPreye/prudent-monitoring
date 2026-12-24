@@ -2,7 +2,8 @@ import { naira, tonnesText } from "@/lib/format";
 
 /** Reads "₦50,000,000" as 50000000. Not a number until something has been typed. */
 export const typedNumber = (typed?: string) => (typed?.trim() ? Number(typed.replace(/[₦,\s]/g, "")) : NaN);
-const over = (typed: string, least: number, say: (n: number) => string) => (typedNumber(typed) >= least ? say(typedNumber(typed)) : null);
+const over = (typed: string, least: number, say: (n: number) => string) =>
+  typedNumber(typed) >= least ? say(typedNumber(typed)) : null;
 
 /** "50000000" becomes "₦50m", so a missing or extra zero is easy to spot. */
 export const echo = {

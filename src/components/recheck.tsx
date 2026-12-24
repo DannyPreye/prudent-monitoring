@@ -11,13 +11,26 @@ export function Recheck() {
   useEffect(() => {
     // Coming back to a tab fires two of these at once. Once is enough.
     let last = 0;
-    const again = () => { if (Date.now() - last > 250) { last = Date.now(); router.refresh(); } };
-    const seen = () => { if (document.visibilityState === "visible") again(); };
-    const back = (e: PageTransitionEvent) => { if (e.persisted) again(); };
+    const again = () => {
+      if (Date.now() - last > 250) {
+        last = Date.now();
+        router.refresh();
+      }
+    };
+    const seen = () => {
+      if (document.visibilityState === "visible") again();
+    };
+    const back = (e: PageTransitionEvent) => {
+      if (e.persisted) again();
+    };
     document.addEventListener("visibilitychange", seen);
     window.addEventListener("focus", seen);
     window.addEventListener("pageshow", back);
-    return () => { document.removeEventListener("visibilitychange", seen); window.removeEventListener("focus", seen); window.removeEventListener("pageshow", back); };
+    return () => {
+      document.removeEventListener("visibilitychange", seen);
+      window.removeEventListener("focus", seen);
+      window.removeEventListener("pageshow", back);
+    };
   }, [router]);
   return null;
 }

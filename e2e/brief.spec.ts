@@ -17,11 +17,24 @@ test.beforeAll(async ({ browser }) => {
 });
 
 const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: samplePdf([name]) });
-const photo = { name: "store-room.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64") };
+const photo = {
+  name: "store-room.png",
+  mimeType: "image/png",
+  buffer: Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+};
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 /** Every naira amount in some text, in millions. */
-const millions = (text: string) => [...text.matchAll(/₦([\d.,]+)(bn|m)?/g)].map(([, n, unit]) => Number(n.replace(/,/g, "")) * (unit === "bn" ? 1000 : unit === "m" ? 1 : 1e-6));
-const card = (page: Page, title: string) => main(page).locator("section.card").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+const millions = (text: string) =>
+  [...text.matchAll(/₦([\d.,]+)(bn|m)?/g)].map(
+    ([, n, unit]) => Number(n.replace(/,/g, "")) * (unit === "bn" ? 1000 : unit === "m" ? 1 : 1e-6),
+  );
+const card = (page: Page, title: string) =>
+  main(page)
+    .locator("section.card")
+    .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 const row = (within: Locator, text: string | RegExp) => within.getByRole("article").filter({ hasText: text });
 const fill = async (page: Page, answers: Record<string, string>) => {
   for (const [label, value] of Object.entries(answers)) await page.getByLabel(label, { exact: true }).fill(value);
@@ -57,12 +70,17 @@ test.describe("5. Sample transaction data", () => {
     await expect(main(page).getByText("80 t", { exact: true }).first()).toBeVisible();
     await section(page, "Risks").click();
     const alert = row(main(page), "Procurement is 20% short");
-    await expect(alert).toContainText("Prudent counted 80 t on 14 Dec 2026, against 100 t due. The agreed limit is 10%.");
+    await expect(alert).toContainText(
+      "Prudent counted 80 t on 14 Dec 2026, against 100 t due. The agreed limit is 10%.",
+    );
     await expect(alert).toContainText("Raised automatically");
   });
 
   test("Investor A starts with 130m outstanding, and Investor B with 50m", async () => {
-    for (const [who, amount] of [["Investor A", "₦130m"], ["Investor B", "₦50m"]] as const) {
+    for (const [who, amount] of [
+      ["Investor A", "₦130m"],
+      ["Investor B", "₦50m"],
+    ] as const) {
       await at[who].goto("/");
       await expect(heading(at[who])).toContainText(amount);
     }
@@ -92,7 +110,15 @@ test.describe("3A. Prudent management portal", () => {
     await panel(page).getByLabel("What its price describes").fill("Dried cocoa beans, farm gate, Ondo");
     await panel(page).getByRole("button", { name: "Add this commodity" }).click();
     await expect(panel(page)).toHaveCount(0);
-    await fill(page, { "Short title": "Cocoa beans for export", "Agreed volume, in tonnes": "10", "Commercial activity": "Buy dried cocoa beans in Ondo and sell them to an exporter.", Starts: daysAgo(20), Ends: daysAgo(-120), "Buying price per tonne, in naira": "1000000", "Planned selling price per tonne": "1400000" });
+    await fill(page, {
+      "Short title": "Cocoa beans for export",
+      "Agreed volume, in tonnes": "10",
+      "Commercial activity": "Buy dried cocoa beans in Ondo and sell them to an exporter.",
+      Starts: daysAgo(20),
+      Ends: daysAgo(-120),
+      "Buying price per tonne, in naira": "1000000",
+      "Planned selling price per tonne": "1400000",
+    });
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Milestone 1", { exact: true }).fill("Beans in the store");
     await page.getByLabel("Due", { exact: true }).first().fill(daysAgo(-30));
@@ -125,7 +151,10 @@ test.describe("3A. Prudent management portal", () => {
     await expect(heading(owner)).toContainText("₦16m");
 
     // Each investor sees its own share, and nothing about the other one.
-    for (const [who, mine, other] of [["Investor A", "₦4m", "Investor B"], ["Investor B", "₦12m", "Investor A"]] as const) {
+    for (const [who, mine, other] of [
+      ["Investor A", "₦4m", "Investor B"],
+      ["Investor B", "₦12m", "Investor A"],
+    ] as const) {
       await openTransaction(at[who], "Ondo Cocoa");
       await expect(main(at[who]).getByText(mine, { exact: true }).first()).toBeVisible();
       await expect(at[who].getByText(other)).toHaveCount(0);
@@ -136,7 +165,15 @@ test.describe("3A. Prudent management portal", () => {
     const page = at.Prudent;
     await openTransaction(page, "Ondo Cocoa");
     await section(page, "Agreement").click();
-    for (const words of ["Buy dried cocoa beans in Ondo", "Cocoa", "10 t", "₦1m a tonne", "₦1.4m a tonne", "more than 10%"]) await expect(card(page, "What was agreed")).toContainText(words);
+    for (const words of [
+      "Buy dried cocoa beans in Ondo",
+      "Cocoa",
+      "10 t",
+      "₦1m a tonne",
+      "₦1.4m a tonne",
+      "more than 10%",
+    ])
+      await expect(card(page, "What was agreed")).toContainText(words);
     await expect(card(page, "Milestones")).toContainText("Beans in the store");
   });
 
@@ -144,8 +181,16 @@ test.describe("3A. Prudent management portal", () => {
     const page = at.Prudent;
     await openTransaction(page, "Ondo Cocoa");
     await main(page).getByRole("link", { name: "Write a report" }).first().click();
-    await fill(page, { Title: "First store visit, Akure", "Date of visit": daysAgo(2), Where: "Akure", "Total tonnes counted so far": "9.5", Findings: "We counted 190 bags of 50 kg. The beans were dry." });
-    await page.getByLabel("Evidence to add").setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("not really a PDF") });
+    await fill(page, {
+      Title: "First store visit, Akure",
+      "Date of visit": daysAgo(2),
+      Where: "Akure",
+      "Total tonnes counted so far": "9.5",
+      Findings: "We counted 190 bags of 50 kg. The beans were dry.",
+    });
+    await page
+      .getByLabel("Evidence to add")
+      .setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("not really a PDF") });
     await page.getByRole("button", { name: "Save draft" }).click();
     await expect(page.getByText("notes.pdf is not a PDF, JPEG, PNG or WebP file.")).toBeVisible();
     await page.getByLabel("Evidence to add").setInputFiles([pdf("inspection-report.pdf"), photo]);
@@ -160,18 +205,23 @@ test.describe("3A. Prudent management portal", () => {
     await main(page).getByRole("link", { name: "First store visit, Akure" }).click();
     await page.getByRole("button", { name: "Save and verify" }).click();
     await page.getByRole("button", { name: "Publish to both parties" }).click();
-    await expect(page.getByText(/^Published\. Ondo Cocoa and .* can see it now\. Nothing is outside the agreed limits\./)).toBeVisible();
+    await expect(
+      page.getByText(/^Published\. Ondo Cocoa and .* can see it now\. Nothing is outside the agreed limits\./),
+    ).toBeVisible();
     // Five percent short is inside the ten percent limit, so it is an early sign and not an alert.
     await section(page, "Risks").click();
     await expect(main(page).getByText("The last count was 5% short")).toBeVisible();
   });
 
   test("7. records repayments and follows what is still owed", async () => {
-    const page = at.Prudent, owed = async (who: "Prudent" | "Investor A") => {
-      await at[who].goto("/");
-      const text = await (who === "Prudent" ? main(page).getByRole("region", { name: /^Outstanding across/ }) : heading(at[who])).innerText();
-      return millions(text)[0];
-    };
+    const page = at.Prudent,
+      owed = async (who: "Prudent" | "Investor A") => {
+        await at[who].goto("/");
+        const text = await (
+          who === "Prudent" ? main(page).getByRole("region", { name: /^Outstanding across/ }) : heading(at[who])
+        ).innerText();
+        return millions(text)[0];
+      };
     const before = [await owed("Prudent"), await owed("Investor A")];
     await openTransaction(page, "Horizon Trading");
     await page.getByRole("button", { name: "Record a repayment" }).click();
@@ -198,7 +248,9 @@ test.describe("3A. Prudent management portal", () => {
     await expect(row(card(page, "Closed"), "Procurement is 20% short")).toBeVisible();
     await expect(main(page).getByText("The last count was 20% short")).toBeVisible();
     await setLimit("10");
-    await expect(row(main(page), "Procurement is 20% short").filter({ hasText: "High risk" })).toContainText("Raised automatically");
+    await expect(row(main(page), "Procurement is 20% short").filter({ hasText: "High risk" })).toContainText(
+      "Raised automatically",
+    );
 
     await openTransaction(page, "Horizon Trading");
     await section(page, "Risks").click();
@@ -219,7 +271,10 @@ test.describe("3A. Prudent management portal", () => {
     await panel(page).getByLabel("Who acts").selectOption("Horizon Trading");
     await panel(page).getByRole("button", { name: "Share with both parties" }).click();
     await expect(page.getByText("Recommendation shared with both parties.")).toBeVisible();
-    for (const [who, email] of [["Horizon Trading", "office@horizon.example"], ["Investor A", "team@investor-a.example"]] as const) {
+    for (const [who, email] of [
+      ["Horizon Trading", "office@horizon.example"],
+      ["Investor A", "team@investor-a.example"],
+    ] as const) {
       await openTransaction(at[who], who === "Investor A" ? "Horizon Trading" : "Soybeans for local crushers");
       await expect(main(at[who]).getByText("Move deliveries to the northern road.").first()).toBeVisible();
       await mailed(email, "What Prudent recommends: Horizon Trading, PM-0002");
@@ -231,7 +286,13 @@ test.describe("3A. Prudent management portal", () => {
     await openTransaction(page, "Alpha Commodities");
     await section(page, "History").click();
     const history = page.getByRole("tabpanel").getByRole("listitem");
-    for (const words of ["Opened the record for Alpha Commodities", "Published “Warehouse count, Kano”", "Recorded a principal repayment of ₦20m", "Raised an alert automatically: Procurement is 20% short", "volume limit from 25% to 10%"])
+    for (const words of [
+      "Opened the record for Alpha Commodities",
+      "Published “Warehouse count, Kano”",
+      "Recorded a principal repayment of ₦20m",
+      "Raised an alert automatically: Procurement is 20% short",
+      "volume limit from 25% to 10%",
+    ])
       await expect(history.filter({ hasText: words }).first()).toContainText(/\d{1,2} \w{3} \d{4}, \d{2}:\d{2}/);
     await page.goto("/activity");
     await expect(main(page).getByText("Recorded a principal repayment of ₦5m").first()).toBeVisible();
@@ -244,10 +305,16 @@ test.describe("3B. Investor portal", () => {
     await page.goto("/");
     await expect(heading(page)).toContainText("₦");
     const parts = await main(page).locator("section").first().getByRole("listitem").allInnerTexts();
-    const still = parts.filter((p) => !p.includes("Back with you")).reduce((n, p) => n + millions(p)[0], 0), back = millions(parts.find((p) => p.includes("Back with you"))!)[0];
+    const still = parts.filter((p) => !p.includes("Back with you")).reduce((n, p) => n + millions(p)[0], 0),
+      back = millions(parts.find((p) => p.includes("Back with you"))!)[0];
     expect(millions(await heading(page).innerText())[0]).toBeCloseTo(still, 2);
-    await expect(main(page).getByText(new RegExp(`You put ₦${still + back}m into ${parts.length - 1} transactions, and ₦${back}m has come back`))).toBeVisible();
-    for (const title of ["Your investments", "Latest verified reports", "Market prices"]) await expect(main(page).getByRole("heading", { name: title })).toBeVisible();
+    await expect(
+      main(page).getByText(
+        new RegExp(`You put ₦${still + back}m into ${parts.length - 1} transactions, and ₦${back}m has come back`),
+      ),
+    ).toBeVisible();
+    for (const title of ["Your investments", "Latest verified reports", "Market prices"])
+      await expect(main(page).getByRole("heading", { name: title })).toBeVisible();
   });
 
   test("2. the records shared under its agreements, and only those", async () => {
@@ -263,8 +330,12 @@ test.describe("3B. Investor portal", () => {
     const page = at["Investor A"];
     await openTransaction(page, "Alpha Commodities");
     const steps = card(page, "Timeline");
-    await expect(steps.getByRole("listitem").filter({ hasText: "Buying agents funded" }).locator("visible=true")).toContainText("Confirmed");
-    await expect(steps.getByRole("listitem").filter({ hasText: "Goods sold and principal repaid" }).locator("visible=true")).toContainText("26 Feb 2027");
+    await expect(
+      steps.getByRole("listitem").filter({ hasText: "Buying agents funded" }).locator("visible=true"),
+    ).toContainText("Confirmed");
+    await expect(
+      steps.getByRole("listitem").filter({ hasText: "Goods sold and principal repaid" }).locator("visible=true"),
+    ).toContainText("26 Feb 2027");
     await expect(steps).toContainText("milestone of 4 confirmed");
   });
 
@@ -285,12 +356,17 @@ test.describe("3B. Investor portal", () => {
     await main(page).getByRole("link", { name: "First store visit, Akure" }).click();
     await expect(main(page).getByText("We counted 190 bags of 50 kg.")).toBeVisible();
     await expect(page.getByRole("img", { name: "Evidence: store-room.png" })).toBeVisible();
-    const file = await page.request.get((await page.getByRole("link", { name: /inspection-report\.pdf/ }).getAttribute("href"))!);
+    const file = await page.request.get(
+      (await page.getByRole("link", { name: /inspection-report\.pdf/ }).getAttribute("href"))!,
+    );
     expect([file.status(), file.headers()["content-type"]]).toEqual([200, "application/pdf"]);
   });
 
   test("6. market prices for its own transactions", async () => {
-    for (const [who, own, others] of [["Investor A", ["Sesame", "Soybeans"], ["Lithium"]], ["Investor B", ["Lithium"], ["Sesame", "Soybeans"]]] as const) {
+    for (const [who, own, others] of [
+      ["Investor A", ["Sesame", "Soybeans"], ["Lithium"]],
+      ["Investor B", ["Lithium"], ["Sesame", "Soybeans"]],
+    ] as const) {
       await at[who].goto("/market");
       for (const name of own) await expect(at[who].getByRole("heading", { name, exact: true })).toBeVisible();
       for (const name of others) await expect(at[who].getByRole("heading", { name, exact: true })).toHaveCount(0);
@@ -310,7 +386,9 @@ test.describe("3B. Investor portal", () => {
     await mailed("team@investor-a.example", "High risk: Procurement is 20% short, Alpha Commodities");
     await page.goto("/risks");
     await expect(row(main(page), "Procurement is 20% short").first()).toBeVisible();
-    await expect(row(main(page), "Road to the store is flooded")).toContainText("Horizon Trading: Move deliveries to the northern road.");
+    await expect(row(main(page), "Road to the store is flooded")).toContainText(
+      "Horizon Trading: Move deliveries to the northern road.",
+    );
     await page.goto("/");
     await expect(main(page).getByText("Alpha Commodities: Procurement is 20% short")).toBeVisible();
   });
@@ -318,7 +396,10 @@ test.describe("3B. Investor portal", () => {
 
 test.describe("3C. Investee portal", () => {
   test("1. every record that belongs to the business, and nobody else’s", async () => {
-    for (const [who, title] of [["Alpha Commodities", "Sesame for export, Kano"], ["Horizon Trading", "Soybeans for local crushers"]] as const) {
+    for (const [who, title] of [
+      ["Alpha Commodities", "Sesame for export, Kano"],
+      ["Horizon Trading", "Soybeans for local crushers"],
+    ] as const) {
       await at[who].goto("/transactions");
       await expect(main(at[who]).getByRole("article")).toHaveCount(1);
       await expect(main(at[who]).getByRole("link", { name: title })).toBeVisible();
@@ -330,7 +411,11 @@ test.describe("3C. Investee portal", () => {
     await page.goto("/reports");
     await main(page).getByRole("link", { name: "Warehouse count, Kano" }).click();
     await expect(main(page).getByText("We counted 1,600 bags of 50 kg")).toBeVisible();
-    expect((await page.request.get((await main(page).getByRole("link", { name: /\.pdf/ }).first().getAttribute("href"))!)).status()).toBe(200);
+    expect(
+      (
+        await page.request.get((await main(page).getByRole("link", { name: /\.pdf/ }).first().getAttribute("href"))!)
+      ).status(),
+    ).toBe(200);
   });
 
   test("3 and 4. performance against milestones, and what is still owed", async () => {
@@ -355,7 +440,9 @@ test.describe("3C. Investee portal", () => {
     await at["Alpha Commodities"].goto("/");
     const readers = card(at["Alpha Commodities"], "Who can see your records");
     await expect(readers).toContainText("Investor A");
-    await expect(readers).toContainText("under contract INV-A/ALPHA/01. Access cannot be withdrawn while you owe them money.");
+    await expect(readers).toContainText(
+      "under contract INV-A/ALPHA/01. Access cannot be withdrawn while you owe them money.",
+    );
     await expect(readers.getByText("Investor B")).toHaveCount(0);
   });
 
@@ -365,8 +452,14 @@ test.describe("3C. Investee portal", () => {
     const record = page.url().split("?")[0];
     for (const tab of ["Overview", "Reports", "Risks", "Money", "Prices", "Agreement", "History"]) {
       await section(page, tab).click();
-      await expect(main(page).getByRole("link", { name: /Write a report|Change the agreement|Enter a price/ })).toHaveCount(0);
-      await expect(main(page).getByRole("button", { name: /Record|Raise|Recommend|Close alert|Add an investor|End access|Publish|verify/i })).toHaveCount(0);
+      await expect(
+        main(page).getByRole("link", { name: /Write a report|Change the agreement|Enter a price/ }),
+      ).toHaveCount(0);
+      await expect(
+        main(page).getByRole("button", {
+          name: /Record|Raise|Recommend|Close alert|Add an investor|End access|Publish|verify/i,
+        }),
+      ).toHaveCount(0);
     }
     for (const path of [`${record}/reports/new`, `${record}/edit`, "/transactions/new", "/businesses", "/team"]) {
       await page.goto(path);
@@ -381,7 +474,9 @@ test.describe("3D. Data ownership and access control", () => {
     await section(at["Investor A"], "Agreement").click();
     const readers = main(at["Investor A"]).getByRole("listitem");
     await expect(readers.filter({ hasText: "Owns it" })).toContainText("Alpha Commodities");
-    await expect(readers.filter({ hasText: "Can read it under contract INV-A/ALPHA/01" })).toContainText("This cannot be withdrawn while money is owed.");
+    await expect(readers.filter({ hasText: "Can read it under contract INV-A/ALPHA/01" })).toContainText(
+      "This cannot be withdrawn while money is owed.",
+    );
     await expect(readers.filter({ hasText: "Collects, checks and publishes it" })).toContainText("Prudent");
   });
 
@@ -392,7 +487,8 @@ test.describe("3D. Data ownership and access control", () => {
     await section(own, "Reports").click();
     await main(own).getByRole("link", { name: "Warehouse count, Kano" }).locator("visible=true").click();
     await expect(heading(own)).toHaveText("Warehouse count, Kano");
-    const report = own.url(), file = (await main(own).getByRole("link", { name: /\.pdf/ }).first().getAttribute("href"))!;
+    const report = own.url(),
+      file = (await main(own).getByRole("link", { name: /\.pdf/ }).first().getAttribute("href"))!;
     for (const who of ["Investor B", "Horizon Trading"] as const) {
       for (const path of [record, report]) {
         await at[who].goto(path);
@@ -403,14 +499,17 @@ test.describe("3D. Data ownership and access control", () => {
     }
   });
 
-  test("access cannot be ended while money is owed. Once it is repaid, only Prudent can end it", async ({ browser }) => {
+  test("access cannot be ended while money is owed. Once it is repaid, only Prudent can end it", async ({
+    browser,
+  }) => {
     // After a failed test the browser starts again, so this may have to sign in first.
     if (!at["Ondo Cocoa"]) {
       at["Ondo Cocoa"] = await (await browser.newContext()).newPage();
       await signIn(at["Ondo Cocoa"], SADE.email, SADE.password);
       await at["Ondo Cocoa"].waitForURL("/");
     }
-    const page = at.Prudent, owner = at["Ondo Cocoa"];
+    const page = at.Prudent,
+      owner = at["Ondo Cocoa"];
     await openTransaction(page, "Ondo Cocoa");
     const record = page.url().split("?")[0];
     await section(page, "Money").click();
@@ -447,9 +546,13 @@ test.describe("4. Commodity pricing", () => {
     await page.getByRole("button", { name: "Check prices now" }).click();
     await expect(page.getByText("Checked every source.")).toBeVisible({ timeout: 40_000 });
     const sources = card(page, "Price sources").getByRole("listitem");
-    for (const name of ["Yahoo Finance", "Mansa Markets", "MetalCharts", "API Ninjas", "ExchangeRate-API"]) await expect(sources.filter({ hasText: name })).toHaveCount(1);
+    for (const name of ["Yahoo Finance", "Mansa Markets", "MetalCharts", "API Ninjas", "ExchangeRate-API"])
+      await expect(sources.filter({ hasText: name })).toHaveCount(1);
     const yahoo = sources.filter({ hasText: "Yahoo Finance" });
-    test.skip((await yahoo.innerText()).includes("Could not be reached"), "Yahoo Finance could not be reached from this computer");
+    test.skip(
+      (await yahoo.innerText()).includes("Could not be reached"),
+      "Yahoo Finance could not be reached from this computer",
+    );
     await expect(yahoo).toContainText("Working");
     await expect(yahoo).toContainText(/Checked \d{1,2} \w{3} \d{4}, \d{2}:\d{2}/);
   });
@@ -458,7 +561,10 @@ test.describe("4. Commodity pricing", () => {
     const page = at["Investor A"];
     await openTransaction(page, "Horizon Trading");
     await section(page, "Prices").click();
-    test.skip(await page.getByText("No price yet").isVisible(), "No soybean source could be reached from this computer");
+    test.skip(
+      await page.getByText("No price yet").isVisible(),
+      "No soybean source could be reached from this computer",
+    );
     const from = card(page, "Where this price comes from");
     await expect(from).toContainText(/Quoted as\s*[\d,.]+¢ per bushel/);
     await expect(from.getByRole("link")).toHaveAttribute("href", /^https:/);
@@ -499,7 +605,12 @@ test.describe("4. Commodity pricing", () => {
     const page = at["Investor B"];
     await page.goto("/market");
     const deal = main(page).getByRole("listitem").filter({ hasText: "Cocoa beans for export" });
-    for (const words of [/Bought at\s*₦1m a tonne/, /Plan to sell at\s*₦1\.4m a tonne/, /Margin if sold now\s*₦200,000 \(16\.7%\)/]) await expect(deal).toContainText(words);
+    for (const words of [
+      /Bought at\s*₦1m a tonne/,
+      /Plan to sell at\s*₦1\.4m a tonne/,
+      /Margin if sold now\s*₦200,000 \(16\.7%\)/,
+    ])
+      await expect(deal).toContainText(words);
     await openTransaction(page, "Ondo Cocoa");
     await section(page, "Prices").click();
     const trade = card(page, "What it means for this trade");
@@ -523,7 +634,10 @@ test.describe("4. Commodity pricing", () => {
 
 test.describe("6. Records", () => {
   test("a draft changes nothing for the parties", async () => {
-    for (const [who, business] of [["Investor A", "Horizon Trading"], ["Horizon Trading", "Soybeans for local crushers"]] as const) {
+    for (const [who, business] of [
+      ["Investor A", "Horizon Trading"],
+      ["Horizon Trading", "Soybeans for local crushers"],
+    ] as const) {
       await openTransaction(at[who], business);
       await expect(main(at[who]).getByText("No count has been published yet").first()).toBeVisible();
       await expect(main(at[who]).getByText("Nothing published yet")).toBeVisible();
@@ -537,7 +651,8 @@ test.describe("6. Records", () => {
     await page.goto("/reports");
     await main(page).getByRole("link", { name: "Warehouse count, Kano" }).click();
     const steps = page.getByRole("list", { name: "Progress of this report" }).getByRole("listitem");
-    for (const step of ["Draft", "Verified", "Published"]) await expect(steps.filter({ hasText: step })).toContainText(/Tola Adeyemi\s*\d{1,2} \w{3} \d{4}, \d{2}:\d{2}/);
+    for (const step of ["Draft", "Verified", "Published"])
+      await expect(steps.filter({ hasText: step })).toContainText(/Tola Adeyemi\s*\d{1,2} \w{3} \d{4}, \d{2}:\d{2}/);
   });
 });
 
@@ -565,7 +680,9 @@ test.describe("7. Technical requirements", () => {
     await expect(entry(at.Prudent, "Drafted “First store visit, Akure”")).toContainText("Tola Adeyemi");
     await expect(entry(at.Prudent, "Drafted “First store visit, Akure”")).toContainText("Only Prudent sees this");
     await at["Investor B"].goto("/activity");
-    await expect(entry(at["Investor B"], "Published “First store visit, Akure”")).toContainText(/Tola Adeyemi, \d{1,2} \w{3} \d{4}/);
+    await expect(entry(at["Investor B"], "Published “First store visit, Akure”")).toContainText(
+      /Tola Adeyemi, \d{1,2} \w{3} \d{4}/,
+    );
     await expect(main(at["Investor B"]).getByText("Drafted")).toHaveCount(0);
     await expect(main(at["Investor B"]).getByText("Investor A")).toHaveCount(0);
   });

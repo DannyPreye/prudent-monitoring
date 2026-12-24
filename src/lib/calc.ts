@@ -2,7 +2,12 @@
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function position(principal: number, repaid: number) {
-  return { principal, repaid, outstanding: principal - repaid, repaidPct: principal ? round2((repaid / principal) * 100) : 0 };
+  return {
+    principal,
+    repaid,
+    outstanding: principal - repaid,
+    repaidPct: principal ? round2((repaid / principal) * 100) : 0,
+  };
 }
 
 export function shortfallPct(expected: number, verified: number) {

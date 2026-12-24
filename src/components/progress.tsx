@@ -5,7 +5,21 @@ import type { TransactionSummary } from "@/server/read";
 const width = (n: number) => ({ width: `${Math.max(0, Math.min(100, n))}%` });
 
 /** A bar with its words above it. The bar repeats the words, so screen readers skip it. */
-export function Meter({ label, value, full, gap = 0, note, bad }: { label: React.ReactNode; value: React.ReactNode; full: number; gap?: number; note?: React.ReactNode; bad?: boolean }) {
+export function Meter({
+  label,
+  value,
+  full,
+  gap = 0,
+  note,
+  bad,
+}: {
+  label: React.ReactNode;
+  value: React.ReactNode;
+  full: number;
+  gap?: number;
+  note?: React.ReactNode;
+  bad?: boolean;
+}) {
   return (
     <div className="min-w-0">
       <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
@@ -21,28 +35,70 @@ export function Meter({ label, value, full, gap = 0, note, bad }: { label: React
   );
 }
 
-type Goods = Pick<TransactionSummary, "expectedTonnes" | "verifiedTonnes" | "dueTonnes" | "shortfallThresholdPct" | "outstanding">;
+type Goods = Pick<
+  TransactionSummary,
+  "expectedTonnes" | "verifiedTonnes" | "dueTonnes" | "shortfallThresholdPct" | "outstanding"
+>;
 export function GoodsMeter({ t, plain }: { t: Goods; plain?: boolean }) {
-  const counted = t.verifiedTonnes ?? 0, total = Math.max(t.expectedTonnes, counted), short = t.verifiedTonnes == null ? 0 : shortfallPct(t.dueTonnes, counted);
+  const counted = t.verifiedTonnes ?? 0,
+    total = Math.max(t.expectedTonnes, counted),
+    short = t.verifiedTonnes == null ? 0 : shortfallPct(t.dueTonnes, counted);
   const bad = short > t.shortfallThresholdPct;
   return (
-    <Meter label="Goods" value={t.verifiedTonnes == null ? `0 of ${tonnesText(t.expectedTonnes)}` : `${tonnesText(counted)} of ${tonnesText(t.expectedTonnes)}`} full={(counted / total) * 100} gap={t.verifiedTonnes == null ? 0 : (Math.max(0, t.dueTonnes - counted) / total) * 100}
-      note={plain ? undefined : t.verifiedTonnes == null ? (t.outstanding ? "Not counted yet" : "No count was published") : short ? `${pct(short)} short` : "On plan"} bad={bad} />
+    <Meter
+      label="Goods"
+      value={
+        t.verifiedTonnes == null
+          ? `0 of ${tonnesText(t.expectedTonnes)}`
+          : `${tonnesText(counted)} of ${tonnesText(t.expectedTonnes)}`
+      }
+      full={(counted / total) * 100}
+      gap={t.verifiedTonnes == null ? 0 : (Math.max(0, t.dueTonnes - counted) / total) * 100}
+      note={
+        plain
+          ? undefined
+          : t.verifiedTonnes == null
+            ? t.outstanding
+              ? "Not counted yet"
+              : "No count was published"
+            : short
+              ? `${pct(short)} short`
+              : "On plan"
+      }
+      bad={bad}
+    />
   );
 }
 
-export function MoneyMeter({ t, note }: { t: { principal: number; repaid: number; repaidPct: number }; note?: React.ReactNode }) {
+export function MoneyMeter({
+  t,
+  note,
+}: {
+  t: { principal: number; repaid: number; repaidPct: number };
+  note?: React.ReactNode;
+}) {
   return <Meter label="Repaid" value={`${naira(t.repaid)} of ${naira(t.principal)}`} full={t.repaidPct} note={note} />;
 }
 
-export function NextMilestone({ t: { milestones, outstanding }, of }: { t: Pick<TransactionSummary, "milestones" | "outstanding">; of?: string }) {
+export function NextMilestone({
+  t: { milestones, outstanding },
+  of,
+}: {
+  t: Pick<TransactionSummary, "milestones" | "outstanding">;
+  of?: string;
+}) {
   if (!outstanding) return <span>Nothing more is due.</span>;
-  const next = milestones.find((m) => !m.done), done = milestones.filter((m) => m.done).length, late = !!next && daysTo(next.dueOn) < 0;
+  const next = milestones.find((m) => !m.done),
+    done = milestones.filter((m) => m.done).length,
+    late = !!next && daysTo(next.dueOn) < 0;
   return next ? (
     <span>
-      {of ?? (late ? "Overdue" : "Next")}: <b>{next.title}</b>, {late && "due "}{inDays(next.dueOn)}
+      {of ?? (late ? "Overdue" : "Next")}: <b>{next.title}</b>, {late && "due "}
+      {inDays(next.dueOn)}
     </span>
   ) : (
-    <span>{of ? `${of}: all` : "All"} {done} milestones confirmed</span>
+    <span>
+      {of ? `${of}: all` : "All"} {done} milestones confirmed
+    </span>
   );
 }

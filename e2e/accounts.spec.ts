@@ -14,7 +14,10 @@ const changePassword = async (page: Page, current: string, next: string) => {
 };
 
 test("an account from invitation to switched off", async ({ page: admin, browser }) => {
-  const first = "copper lantern river", second = "window basket orange", third = "marble falcon seven", email = "ada@investor-a.example";
+  const first = "copper lantern river",
+    second = "window basket orange",
+    third = "marble falcon seven",
+    email = "ada@investor-a.example";
   await as(admin, "Prudent");
   await admin.goto("/businesses");
   await main(admin).getByRole("link", { name: "Investor A" }).click();
@@ -32,7 +35,8 @@ test("an account from invitation to switched off", async ({ page: admin, browser
   await expect(admin.getByLabel("Password", { exact: true })).toHaveCount(0);
   await admin.goBack();
 
-  const phone = await (await browser.newContext()).newPage(), laptop = await (await browser.newContext()).newPage();
+  const phone = await (await browser.newContext()).newPage(),
+    laptop = await (await browser.newContext()).newPage();
   await phone.goto(link);
   await expect(phone.getByText("You are joining Investor A")).toBeVisible();
   await setPassword(phone, "short", "Create my account");

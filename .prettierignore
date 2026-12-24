@@ -1,0 +1,7 @@
+.next*
+.data*
+.mail
+drizzle/meta
+next-env.d.ts
+pnpm-lock.yaml
+test-results

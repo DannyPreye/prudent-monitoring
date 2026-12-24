@@ -17,10 +17,19 @@ export function MoneySplit({ parts, title }: { parts: Part[]; title: string }) {
       </div>
       <ul className="mt-2.5 -mb-2">
         {shown.map((p) => (
-          <li key={p.key} className={`relative -mx-2.5 flex items-center gap-3 rounded-lg px-2.5 py-2 ${p.href ? "hover:bg-white/60" : ""}`}>
+          <li
+            key={p.key}
+            className={`relative -mx-2.5 flex items-center gap-3 rounded-lg px-2.5 py-2 ${p.href ? "hover:bg-white/60" : ""}`}
+          >
             <i className="size-2.5 shrink-0 rounded-full" style={{ background: p.hue }} aria-hidden />
             <span className="min-w-0 flex-1 leading-snug">
-              {p.href ? <Link href={p.href} className="font-[590] after:absolute after:inset-0 after:rounded-lg">{p.label}</Link> : <span className="font-[590]">{p.label}</span>}
+              {p.href ? (
+                <Link href={p.href} className="font-[590] after:absolute after:inset-0 after:rounded-lg">
+                  {p.label}
+                </Link>
+              ) : (
+                <span className="font-[590]">{p.label}</span>
+              )}
               {p.sub && <span className="text-soft"> · {p.sub}</span>}
             </span>
             <span className="font-[620] tabular-nums">{naira(p.amount)}</span>

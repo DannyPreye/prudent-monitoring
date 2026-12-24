@@ -14,7 +14,13 @@ export function ConfirmEmail({ name, url }: Person & { url: string }) {
       <Say>Hello {name}, confirm that this address is yours and you can carry on setting up your Prudent account.</Say>
       <Act url={url} label="Confirm my email" writtenOut />
       <Note>The link works once, for 24 hours.</Note>
-      <Next steps={["You tell Prudent about your business.", "Prudent checks that the business is real.", "Your first transaction appears in your dashboard."]} />
+      <Next
+        steps={[
+          "You tell Prudent about your business.",
+          "Prudent checks that the business is real.",
+          "Your first transaction appears in your dashboard.",
+        ]}
+      />
     </Frame>
   );
 }
@@ -26,7 +32,9 @@ export function NewPassword({ name, url }: Person & { url: string }) {
       why="If you did not ask for this, ignore this email. Your password stays the same."
     >
       <Title>Choose a new password</Title>
-      <Say>Hello {name}, someone asked for a new password for your Prudent account. If it was you, choose one here.</Say>
+      <Say>
+        Hello {name}, someone asked for a new password for your Prudent account. If it was you, choose one here.
+      </Say>
       <Act url={url} label="Choose a new password" writtenOut />
       <Note>The link works once, for 1 hour. Saving a new password signs you out everywhere else.</Note>
     </Frame>
@@ -42,15 +50,27 @@ export type Invitation = Person & {
   isAdmin: boolean;
 };
 export function Invite({ name, url, by, business, isAdmin }: Invitation) {
-  const sees = business ? "Its own records, and nobody else’s" : isAdmin ? "Every record, and everyone’s accounts" : "Every record";
+  const sees = business
+    ? "Its own records, and nobody else’s"
+    : isAdmin
+      ? "Every record, and everyone’s accounts"
+      : "Every record";
   return (
     <Frame
       preview={`${by} opened access for you. Choose a password to start.`}
       why={`You got this because ${by} entered this address. If you do not know Prudent, ignore this email.`}
     >
       <Title>{by} invited you to Prudent</Title>
-      <Say>Hello {name}, Prudent counts financed goods in person, so investors and businesses work from the same checked facts.</Say>
-      <Facts rows={[["You are joining", business ?? "The Prudent team"], ["You will see", sees]]} />
+      <Say>
+        Hello {name}, Prudent counts financed goods in person, so investors and businesses work from the same checked
+        facts.
+      </Say>
+      <Facts
+        rows={[
+          ["You are joining", business ?? "The Prudent team"],
+          ["You will see", sees],
+        ]}
+      />
       <Act url={url} label="Open my account" writtenOut />
       <Note>You choose a password first. The link works once, for 3 days.</Note>
     </Frame>
@@ -59,13 +79,22 @@ export function Invite({ name, url, by, business, isAdmin }: Invitation) {
 
 export function PasswordChanged({ name, at, forgotUrl }: Person & { at: Date; forgotUrl: string }) {
   return (
-    <Frame preview="If this was you, there is nothing to do." why="We send this every time a password changes, so a change never happens without you knowing.">
+    <Frame
+      preview="If this was you, there is nothing to do."
+      why="We send this every time a password changes, so a change never happens without you knowing."
+    >
       <Title>Your password was changed</Title>
-      <Say>Hello {name}, the password for your Prudent account was changed on {when(at)} (Lagos time). Your other devices were signed out.</Say>
+      <Say>
+        Hello {name}, the password for your Prudent account was changed on {when(at)} (Lagos time). Your other devices
+        were signed out.
+      </Say>
       <Say>If this was you, there is nothing to do.</Say>
       <Panel title="If this was not you" tone="risk">
         <PanelText>
-          <Link href={forgotUrl} style={{ color: color.risk, fontWeight: 700, textDecoration: "underline" }}>Choose a new password</Link> now, then tell your contact at Prudent.
+          <Link href={forgotUrl} style={{ color: color.risk, fontWeight: 700, textDecoration: "underline" }}>
+            Choose a new password
+          </Link>{" "}
+          now, then tell your contact at Prudent.
         </PanelText>
       </Panel>
     </Frame>
@@ -74,7 +103,10 @@ export function PasswordChanged({ name, at, forgotUrl }: Person & { at: Date; fo
 
 export function Working() {
   return (
-    <Frame preview="Prudent can send email from here." why="You got this because someone ran the email test for Prudent Monitoring.">
+    <Frame
+      preview="Prudent can send email from here."
+      why="You got this because someone ran the email test for Prudent Monitoring."
+    >
       <Title>Email is working</Title>
       <Say>If you can read this, Prudent can send invitations, password links and risk alerts.</Say>
     </Frame>

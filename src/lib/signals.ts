@@ -35,11 +35,20 @@ export function earlySigns(t: Trade, m?: Prices | null): Sign[] {
     signs.push({
       key: `due:${next.id}`,
       title: `“${next.title}” is due ${inDays(next.dueOn)}`,
-      detail: t.verifiedTonnes == null ? "No count has been published yet." : left > 0 ? `${tonnesText(left)} of the agreed volume is still to be counted.` : "The full volume has been counted.",
+      detail:
+        t.verifiedTonnes == null
+          ? "No count has been published yet."
+          : left > 0
+            ? `${tonnesText(left)} of the agreed volume is still to be counted.`
+            : "The full volume has been counted.",
     });
   }
   if (short > 0 && short <= t.shortfallThresholdPct)
-    signs.push({ key: `short:${t.id}`, title: `The last count was ${pct(short)} short`, detail: `That is inside the agreed ${pct(t.shortfallThresholdPct)} limit.` });
+    signs.push({
+      key: `short:${t.id}`,
+      title: `The last count was ${pct(short)} short`,
+      detail: `That is inside the agreed ${pct(t.shortfallThresholdPct)} limit.`,
+    });
   if (!m?.latest || m.stale) return signs;
 
   const moved = change(m.series, 30);
@@ -51,7 +60,11 @@ export function earlySigns(t: Trade, m?: Prices | null): Sign[] {
     });
   const now = m.commodity.comparable && m.nairaPerTonne ? Math.round(m.nairaPerTonne * 100) : null;
   if (now && t.buyPerTonne && now < t.buyPerTonne)
-    signs.push({ key: `loss:${t.id}`, title: `The ${t.commodity.name.toLowerCase()} price is below what the goods cost`, detail: `${naira(now)} a tonne on the market, against ${naira(t.buyPerTonne)} paid.` });
+    signs.push({
+      key: `loss:${t.id}`,
+      title: `The ${t.commodity.name.toLowerCase()} price is below what the goods cost`,
+      detail: `${naira(now)} a tonne on the market, against ${naira(t.buyPerTonne)} paid.`,
+    });
   else if (now && t.sellPerTonne && now < t.sellPerTonne)
     signs.push({
       key: `plan:${t.id}`,
@@ -71,13 +84,21 @@ export function concentration(list: { id: string; outstanding: number; owner: { 
   const [name, most] = [...held].sort((a, b) => b[1] - a[1])[0];
   const share = (most / total) * 100;
   return share > HEAVY_PCT
-    ? { key: "concentration", title: `${pct(Math.round(share))} of your outstanding capital is with ${name}`, detail: `${naira(most)} of ${naira(total)}. A problem there would affect most of your money.` }
+    ? {
+        key: "concentration",
+        title: `${pct(Math.round(share))} of your outstanding capital is with ${name}`,
+        detail: `${naira(most)} of ${naira(total)}. A problem there would affect most of your money.`,
+      }
     : null;
 }
 
 export type Health = "critical" | "high" | "watch" | "repaid" | "uncounted" | "ok";
 /** One word for where a transaction stands. */
-export function health(t: { alerts: { severity: "watch" | "high" | "critical" }[]; outstanding: number; verifiedTonnes: number | null }): Health {
+export function health(t: {
+  alerts: { severity: "watch" | "high" | "critical" }[];
+  outstanding: number;
+  verifiedTonnes: number | null;
+}): Health {
   for (const s of ["critical", "high", "watch"] as const) if (t.alerts.some((a) => a.severity === s)) return s;
   return !t.outstanding ? "repaid" : t.verifiedTonnes == null ? "uncounted" : "ok";
 }

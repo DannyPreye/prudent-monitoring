@@ -18,15 +18,28 @@ export function TransactionRow({ t, staff, own }: { t: T; staff?: boolean; own?:
         <div className="flex min-w-0 items-start gap-3.5 @md:items-center @xl:@max-4xl:col-span-2">
           <Emblem slug={t.commodity.slug} />
           <div className="min-w-0 flex-1">
-            <h3><Link className="cover" href={`/transactions/${t.id}`}>{own ? t.title : t.owner.name}</Link></h3>
-            <p className="meta"><span className="whitespace-nowrap">{t.ref}</span>, {t.commodity.name.toLowerCase()}{staff && `, financed by ${backers(t)}`}</p>
-            <p className="mt-2 @md:hidden"><HealthChip is={health(t)} /></p>
+            <h3>
+              <Link className="cover" href={`/transactions/${t.id}`}>
+                {own ? t.title : t.owner.name}
+              </Link>
+            </h3>
+            <p className="meta">
+              <span className="whitespace-nowrap">{t.ref}</span>, {t.commodity.name.toLowerCase()}
+              {staff && `, financed by ${backers(t)}`}
+            </p>
+            <p className="mt-2 @md:hidden">
+              <HealthChip is={health(t)} />
+            </p>
           </div>
-          <span className="hidden @md:block @4xl:hidden"><HealthChip is={health(t)} /></span>
+          <span className="hidden @md:block @4xl:hidden">
+            <HealthChip is={health(t)} />
+          </span>
         </div>
         <GoodsMeter t={t} />
         <MoneyMeter t={t} note={t.outstanding ? `${naira(t.outstanding)} outstanding` : "Nothing outstanding"} />
-        <p className="hidden text-right @4xl:block"><HealthChip is={health(t)} /></p>
+        <p className="hidden text-right @4xl:block">
+          <HealthChip is={health(t)} />
+        </p>
       </div>
     </article>
   );
@@ -39,17 +52,31 @@ export function TransactionCard({ t }: { t: T }) {
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
         <Emblem slug={t.commodity.slug} size={48} />
         <div className="min-w-0 flex-1 basis-40">
-          <h3 className="text-[1.0625rem]"><Link className="cover" href={`/transactions/${t.id}`}>{t.owner.name}</Link></h3>
+          <h3 className="text-[1.0625rem]">
+            <Link className="cover" href={`/transactions/${t.id}`}>
+              {t.owner.name}
+            </Link>
+          </h3>
           <p className="meta">{t.title}</p>
         </div>
         <HealthChip is={health(t)} />
       </div>
       <div>
         <Stack goods={t} small still />
-        <p className="mt-3"><b>{tonnesText(t.verifiedTonnes ?? 0)} counted</b> <span className="text-soft">of {tonnesText(t.expectedTonnes)}. {countNote(t)}.</span></p>
+        <p className="mt-3">
+          <b>{tonnesText(t.verifiedTonnes ?? 0)} counted</b>{" "}
+          <span className="text-soft">
+            of {tonnesText(t.expectedTonnes)}. {countNote(t)}.
+          </span>
+        </p>
       </div>
-      <MoneyMeter t={t} note={t.outstanding ? `${naira(t.outstanding)} outstanding, ends ${day(t.endsOn)}` : "Fully repaid"} />
-      <p className="meta mt-auto border-t border-line pt-4"><NextMilestone t={t} /></p>
+      <MoneyMeter
+        t={t}
+        note={t.outstanding ? `${naira(t.outstanding)} outstanding, ends ${day(t.endsOn)}` : "Fully repaid"}
+      />
+      <p className="meta mt-auto border-t border-line pt-4">
+        <NextMilestone t={t} />
+      </p>
     </article>
   );
 }

@@ -29,10 +29,10 @@ With `DATABASE_URL` in `.env.local`, everything you run locally uses that databa
 
 All use `DEMO_PASSWORD`. Sign in with the email and password; there is no other way in.
 
-| Email | Role |
-|---|---|
-| desk@prudent.example | Prudent |
-| team@investor-a.example, team@investor-b.example | Investors |
+| Email                                                                 | Role      |
+| --------------------------------------------------------------------- | --------- |
+| desk@prudent.example                                                  | Prudent   |
+| team@investor-a.example, team@investor-b.example                      | Investors |
 | office@alpha.example, office@horizon.example, office@meridian.example | Investees |
 
 The sample Prudent account is an admin, so reviewers can check new businesses and invite people. The six sample accounts are shared, so they cannot be switched off or have their passwords changed. Set `LOCK_DEMO_ACCOUNTS=0` to retire them.
@@ -58,14 +58,14 @@ Without Resend, `EMAIL_OUTBOX` writes emails to a file locally, and `pnpm run ma
 
 Next.js (App Router), TypeScript, Postgres with Drizzle, Better Auth, Zod, Tailwind. Neon and Vercel in production.
 
-| Where | What |
-|---|---|
-| `src/db/schema.ts` | Tables and database-level rules |
-| `src/lib/calc.ts` | Every calculation and risk rule, with no I/O |
-| `src/server/access.ts` | The one rule for who may see a transaction |
+| Where                    | What                                                             |
+| ------------------------ | ---------------------------------------------------------------- |
+| `src/db/schema.ts`       | Tables and database-level rules                                  |
+| `src/lib/calc.ts`        | Every calculation and risk rule, with no I/O                     |
+| `src/server/access.ts`   | The one rule for who may see a transaction                       |
 | `src/server/services.ts` | Every change, each in a database transaction with an audit entry |
-| `src/server/read.ts` | Every read, always filtered by the viewer |
-| `src/market/` | Price sources and the daily refresh |
+| `src/server/read.ts`     | Every read, always filtered by the viewer                        |
+| `src/market/`            | Price sources and the daily refresh                              |
 
 ### Decisions worth knowing
 
@@ -78,14 +78,14 @@ Next.js (App Router), TypeScript, Postgres with Drizzle, Better Auth, Zod, Tailw
 
 ## Price data
 
-| Source | Covers | Key |
-|---|---|---|
-| Yahoo Finance (unofficial) | Soybean futures and three-month history | none |
-| Mansa Markets API | Soybeans, monthly average | `MANSA_API_KEY` |
-| API Ninjas | Soybean futures, last settlement | `API_NINJAS_KEY` |
-| MetalCharts | Guangzhou lithium carbonate | `METALCHARTS_API_KEY` |
-| ExchangeRate-API | US dollar to naira | none |
-| Entered by hand | Nigerian sesame | n/a |
+| Source                     | Covers                                  | Key                   |
+| -------------------------- | --------------------------------------- | --------------------- |
+| Yahoo Finance (unofficial) | Soybean futures and three-month history | none                  |
+| Mansa Markets API          | Soybeans, monthly average               | `MANSA_API_KEY`       |
+| API Ninjas                 | Soybean futures, last settlement        | `API_NINJAS_KEY`      |
+| MetalCharts                | Guangzhou lithium carbonate             | `METALCHARTS_API_KEY` |
+| ExchangeRate-API           | US dollar to naira                      | none                  |
+| Entered by hand            | Nigerian sesame                         | n/a                   |
 
 No open feed we found carries Nigerian sesame, so Prudent enters the published price with its date and link, and it is labelled that way. If a source fails, the last good price stays, marked outdated once it is too old. No price is ever simulated. Lithium carbonate is a refined benchmark, not an ore price, so it is never used for margins.
 

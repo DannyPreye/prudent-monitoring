@@ -2,14 +2,19 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { as, fits, main, openTransaction, panel, section } from "./helpers";
 
-const PHONE = { width: 360, height: 780 }, DESK = { width: 1280, height: 860 };
+const PHONE = { width: 360, height: 780 },
+  DESK = { width: 1280, height: 860 };
 const SECTIONS = ["Overview", "Reports", "Risks", "Money", "Prices", "Agreement", "History"];
 
 /** Readable, labelled and usable by keyboard and screen reader: WCAG 2.1 A and AA, which includes text contrast. */
 async function accessible(page: Page) {
   await expect(page.locator(".bone")).toHaveCount(0);
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  const found = violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")} ${n.any[0]?.message ?? ""}`));
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  const found = violations.flatMap((v) =>
+    v.nodes.map((n) => `${v.id}: ${n.target.join(" ")} ${n.any[0]?.message ?? ""}`),
+  );
   expect(found, `${page.url()} at ${page.viewportSize()!.width}px`).toEqual([]);
 }
 async function check(page: Page) {
@@ -51,7 +56,16 @@ test("screens before signing in", async ({ page }) => {
 
 test("an investor's screens", async ({ page }) => {
   await as(page, "Investor A");
-  await visit(page, ["/", "/transactions", "/reports", "/risks", "/market", "/activity", "/account", "/transactions/none"]);
+  await visit(page, [
+    "/",
+    "/transactions",
+    "/reports",
+    "/risks",
+    "/market",
+    "/activity",
+    "/account",
+    "/transactions/none",
+  ]);
   await sections(page, "Alpha Commodities");
   await page.goto("/reports");
   await main(page).getByRole("link", { name: "Warehouse count, Kano" }).click();
@@ -71,7 +85,17 @@ test("an investee's screens", async ({ page }) => {
 
 test("Prudent's screens", async ({ page }) => {
   await as(page, "Prudent");
-  await visit(page, ["/", "/transactions", "/reports", "/risks", "/market", "/businesses", "/team", "/activity", "/account"]);
+  await visit(page, [
+    "/",
+    "/transactions",
+    "/reports",
+    "/risks",
+    "/market",
+    "/businesses",
+    "/team",
+    "/activity",
+    "/account",
+  ]);
   await sections(page, "Alpha Commodities");
   await page.goto("/businesses");
   await main(page).getByRole("link", { name: "Investor A" }).click();

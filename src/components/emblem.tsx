@@ -41,7 +41,9 @@ const LOOKS: Record<string, { hue: string; wash: string; glyph: React.ReactNode 
 const SACK = {
   hue: "var(--color-other)",
   wash: "#e6ebe7",
-  glyph: <path d="M8.2 2.5h7.6l-1.5 3.6c3.6 1.9 5.9 5.4 5.9 9 0 4.2-2.7 6.4-8.2 6.4s-8.2-2.2-8.2-6.4c0-3.6 2.3-7.1 5.9-9Z" />,
+  glyph: (
+    <path d="M8.2 2.5h7.6l-1.5 3.6c3.6 1.9 5.9 5.4 5.9 9 0 4.2-2.7 6.4-8.2 6.4s-8.2-2.2-8.2-6.4c0-3.6 2.3-7.1 5.9-9Z" />
+  ),
 };
 const look = (slug: string) => LOOKS[slug] ?? SACK;
 export const hueOf = (slug: string) => look(slug).hue;
@@ -49,7 +51,11 @@ export const hueOf = (slug: string) => look(slug).hue;
 export function Emblem({ slug, size = 44 }: { slug: string; size?: number }) {
   const { hue, wash, glyph } = look(slug);
   return (
-    <span className="grid shrink-0 place-items-center" style={{ width: size, height: size, borderRadius: size * 0.27, background: wash }} aria-hidden>
+    <span
+      className="grid shrink-0 place-items-center"
+      style={{ width: size, height: size, borderRadius: size * 0.27, background: wash }}
+      aria-hidden
+    >
       <svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24" fill={hue}>
         {glyph}
       </svg>

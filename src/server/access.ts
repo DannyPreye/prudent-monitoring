@@ -2,7 +2,13 @@ import { and, eq, exists, isNull, sql, type SQL } from "drizzle-orm";
 import { getDb, type Db } from "@/db";
 import { mandates, transactions } from "@/db/schema";
 
-export type Viewer = { userId: string; name: string; role: "prudent" | "investor" | "investee"; orgId: string | null; isAdmin?: boolean };
+export type Viewer = {
+  userId: string;
+  name: string;
+  role: "prudent" | "investor" | "investee";
+  orgId: string | null;
+  isAdmin?: boolean;
+};
 
 export class NotAllowed extends Error {}
 /** Shown to the user as-is. */
@@ -17,9 +23,16 @@ export function visibleTo(viewer: Viewer, db: Db = getDb()): SQL {
   if (!viewer.orgId) return sql`false`;
   if (viewer.role === "investee") return eq(transactions.ownerId, viewer.orgId);
   return exists(
-    db.select({ one: sql`1` }).from(mandates).where(and(
-      eq(mandates.transactionId, transactions.id), eq(mandates.investorId, viewer.orgId), isNull(mandates.endedAt),
-    )),
+    db
+      .select({ one: sql`1` })
+      .from(mandates)
+      .where(
+        and(
+          eq(mandates.transactionId, transactions.id),
+          eq(mandates.investorId, viewer.orgId),
+          isNull(mandates.endedAt),
+        ),
+      ),
   );
 }
 

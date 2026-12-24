@@ -7,5 +7,12 @@ export function standing(o: { id: string; kind: "investor" | "investee" }, all: 
     return { mine, deals: mine.length, outstanding: mine.reduce((n, t) => n + t.outstanding, 0) };
   }
   const mine = all.filter((t) => t.investors.some((i) => i.investorId === o.id));
-  return { mine, deals: mine.length, outstanding: mine.flatMap((t) => t.investors).filter((i) => i.investorId === o.id).reduce((n, i) => n + i.outstanding, 0) };
+  return {
+    mine,
+    deals: mine.length,
+    outstanding: mine
+      .flatMap((t) => t.investors)
+      .filter((i) => i.investorId === o.id)
+      .reduce((n, i) => n + i.outstanding, 0),
+  };
 }

@@ -20,9 +20,15 @@ export function Toaster() {
     return () => window.removeEventListener(EVENT, add);
   }, []);
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[86px] z-50 grid justify-items-center gap-2 lg:bottom-6">
+    <div
+      role="status"
+      className="pointer-events-none fixed inset-x-4 bottom-[86px] z-50 grid justify-items-center gap-2 lg:bottom-6"
+    >
       {items.map((t) => (
-        <p key={t.id} className="sack pointer-events-auto flex max-w-md items-start gap-2.5 rounded-xl bg-rail px-4 py-3 font-[570] text-white shadow-float">
+        <p
+          key={t.id}
+          className="sack pointer-events-auto flex max-w-md items-start gap-2.5 rounded-xl bg-rail px-4 py-3 font-[570] text-white shadow-float"
+        >
           <Icon name="check" size={18} className="mt-0.5 text-mint" />
           {t.message}
         </p>

@@ -9,7 +9,8 @@ export type Goods = { expectedTonnes: number; verifiedTonnes: number | null; due
 
 /** Turns tonnes into sacks: counted, missing, and still to come. The dashboard and the emails draw the same ones. */
 export function sacks({ expectedTonnes, verifiedTonnes, dueTonnes }: Goods) {
-  const counted = verifiedTonnes ?? 0, size = sackSize(Math.max(expectedTonnes, counted));
+  const counted = verifiedTonnes ?? 0,
+    size = sackSize(Math.max(expectedTonnes, counted));
   const total = Math.max(1, Math.ceil(Math.max(expectedTonnes, counted) / size - 1e-9));
   const full = Math.min(total, Math.round(counted / size));
   const short = verifiedTonnes == null ? 0 : Math.max(0, dueTonnes - counted);

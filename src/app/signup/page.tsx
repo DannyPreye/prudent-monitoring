@@ -17,8 +17,15 @@ export default async function SignUp() {
         <Field label="Confirm password" name="again" type="password" autoComplete="new-password" />
       </ActionForm>
       <div className="grid gap-2 border-t border-line pt-5">
-        <p>Already have an account? <Link className="link" href="/login">Sign in</Link></p>
-        <p className="meta">If Prudent sent you an invitation link, open that instead. It connects you to your business.</p>
+        <p>
+          Already have an account?{" "}
+          <Link className="link" href="/login">
+            Sign in
+          </Link>
+        </p>
+        <p className="meta">
+          If Prudent sent you an invitation link, open that instead. It connects you to your business.
+        </p>
       </div>
     </Door>
   );

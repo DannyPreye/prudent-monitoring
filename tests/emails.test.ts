@@ -33,12 +33,25 @@ it("uses the same colours as the app", () => {
 });
 
 it("names cannot put code into an email", async () => {
-  const { html } = await written(mails.verify("x@farm-mail.ng", '<img src=x onerror="a">', "https://prudent.example/verify/a"));
+  const { html } = await written(
+    mails.verify("x@farm-mail.ng", '<img src=x onerror="a">', "https://prudent.example/verify/a"),
+  );
   expect(html).not.toContain("<img");
   expect(html).toContain("&lt;img");
 });
 
 it("signing in only ever leads to a page on this site", () => {
   for (const to of ["/", "/transactions/1?tab=risks", "/businesses/2"]) expect(insidePath(to)).toBe(to);
-  for (const to of [null, undefined, "", "//evil.example", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "/a\nb", "businesses"]) expect(insidePath(to)).toBe("/");
+  for (const to of [
+    null,
+    undefined,
+    "",
+    "//evil.example",
+    "/\\evil.example",
+    "https://evil.example",
+    "javascript:alert(1)",
+    "/a\nb",
+    "businesses",
+  ])
+    expect(insidePath(to)).toBe("/");
 });

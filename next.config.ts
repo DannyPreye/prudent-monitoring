@@ -11,7 +11,16 @@ const nextConfig: NextConfig = {
   // Every page depends on who is signed in, so nothing is prerendered or shared between users.
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   experimental: { serverActions: { bodySizeLimit: "4.4mb" } },
-  headers: async () => [{ source: "/:path*", headers }, ...["/join/:token", "/verify/:token"].map((source) => ({ source, headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "no-store" }] }))],
+  headers: async () => [
+    { source: "/:path*", headers },
+    ...["/join/:token", "/verify/:token"].map((source) => ({
+      source,
+      headers: [
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Cache-Control", value: "no-store" },
+      ],
+    })),
+  ],
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
 };
 export default nextConfig;

@@ -11,7 +11,8 @@ export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 /** Neon asks for `require`; pg already treats that as `verify-full`, so say so and keep it that way in later versions. */
 const strict = (url: string) => url.replace("sslmode=require", "sslmode=verify-full");
 /** One connection straight to the database, for migrations. The pooler does not suit them. */
-export const directPool = () => new Pool({ connectionString: strict(process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL!), max: 1 });
+export const directPool = () =>
+  new Pool({ connectionString: strict(process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL!), max: 1 });
 
 /** Postgres when DATABASE_URL is set; otherwise an embedded Postgres on disk. */
 function connect(): Db {
