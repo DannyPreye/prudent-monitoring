@@ -49,6 +49,7 @@ As Prudent, open a transaction that ended yesterday, with its milestones on or b
 ## Try to break in
 
 - As Investor B, open the address of an Alpha transaction, report or file. Each one says it could not be found.
+- As Prudent, add Investor B to an Alpha transaction (Money, "Add an investor"), then recommend an action to Investor B. Investor A sees neither the new investor nor the advice.
 - As an investee, look for a way to remove an investor. There is none, and the page says why.
 - As Prudent, look for "End access" on a contract that is still owed money. It appears only once the contract is repaid.
 

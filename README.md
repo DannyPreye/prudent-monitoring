@@ -36,14 +36,14 @@ Vercel then calls `/api/cron/prices` every day at 17:00 UTC to check prices and 
 
 `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build && pnpm test:e2e` (first run `pnpm exec playwright install chromium`, or set `E2E_BROWSER` to an installed browser). `pnpm format` tidies the code. Browser tests ignore `DATABASE_URL`. To run them against Neon, set `E2E_DATABASE_URL` and `E2E_DATABASE_URL_UNPOOLED` to a throwaway branch.
 
-| Browser test       | What it covers                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------- |
-| `brief.spec.ts`    | Every requirement in the assessment, in its order                                     |
-| `workflow.spec.ts` | The eight steps through all three portals, and that signed-out visitors reach nothing |
-| `signup.spec.ts`   | Signing up, Prudent's check, the first transaction, and forgotten passwords           |
-| `accounts.spec.ts` | Invitations, switching someone off, password guessing, and the shared sample accounts |
-| `paths.spec.ts`    | Every job on Prudent's home page, links, amended reports and changed agreements       |
-| `screens.spec.ts`  | Every screen at 360px and 1280px, with contrast and accessibility checks              |
+| Browser test       | What it covers                                                                         |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `brief.spec.ts`    | Every requirement in the assessment, in its order                                      |
+| `workflow.spec.ts` | The eight steps through all three portals, and that signed-out visitors reach nothing  |
+| `signup.spec.ts`   | Signing up, Prudent's check, the first transaction, and forgotten passwords            |
+| `accounts.spec.ts` | Invitations, switching someone off, password guessing, and the shared sample accounts  |
+| `paths.spec.ts`    | Prudent's daily jobs, amended reports, late money, and advice for one of two investors |
+| `screens.spec.ts`  | Every screen at 360px and 1280px, with contrast and accessibility checks               |
 
 To build a second copy while one is running, set `NEXT_DIST_DIR` to another folder for both the build and the start.
 
@@ -86,7 +86,7 @@ Next.js (App Router), TypeScript, Postgres with Drizzle, Better Auth, Zod, Tailw
 | ------------------------ | ---------------------------------------------------------------- |
 | `src/db/schema.ts`       | Tables and database-level rules                                  |
 | `src/lib/calc.ts`        | Every calculation and risk rule, with no I/O                     |
-| `src/server/access.ts`   | The one rule for who may see a transaction                       |
+| `src/server/access.ts`   | Who may see a transaction, and which alerts and advice in it     |
 | `src/server/services.ts` | Every change, each in a database transaction with an audit entry |
 | `src/server/read.ts`     | Every read, always filtered by the viewer                        |
 | `src/server/tell.ts`     | Who is emailed when something changes                            |
@@ -99,7 +99,8 @@ Next.js (App Router), TypeScript, Postgres with Drizzle, Better Auth, Zod, Tailw
 - **Nothing is typed in that can be worked out.** Exposure, shortfall, progress and margin are calculated on read. Money is whole kobo.
 - **Published means locked.** Reports go draft, verified, published. Metrics and alerts read published reports only. A correction is a new version with a reason, and the old one stays visible.
 - **Tonnes due by this visit.** A count taken mid-purchase is not a shortfall. It defaults to the full agreed volume, and the analyst can lower it.
-- **Four things raise an alert by themselves:** goods short of what was due, a price that fell too far, a milestone past its date, and money not repaid by the end of the agreement. The last one belongs to one contract, so no other investor sees it.
+- **Four things raise an alert by themselves:** goods short of what was due, a price that fell too far, a milestone past its date, and money not repaid by the end of the agreement. The last one belongs to one contract.
+- **Investors on the same transaction never learn about each other.** Their capital, repayments, late money and the advice meant for them stay private: on every page, in the history and in emails.
 - **Alerts do not repeat.** Each cause has one alert. It updates, and clears itself when the figures recover. One that a person closed reopens only if things get worse, and a problem that goes away and returns raises a new alert.
 - **History is only ever added to.** The database itself refuses to change or delete an entry.
 - **Agreements can change, with a reason.** Volume, dates and limits can be edited, and investors added. The history keeps the old and new values.
