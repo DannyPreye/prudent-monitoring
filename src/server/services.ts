@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { isNotNull, and, asc, desc, eq, gte, inArray, max, ne, sql } from "drizzle-orm";
-import { z } from "zod";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { priceRisk, procurementRisk, type Severity } from "@/lib/calc";
 import { naira, pct, today, tonnesText, day } from "@/lib/format";
+import { agreementInput, commodityInput, investorInput, manualAlertInput, organisationInput, recommendationInput, repaymentInput, reportInput, transactionInput } from "@/lib/inputs";
 import { assertPrudent, Refused, type Viewer } from "./access";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -15,56 +15,6 @@ const lockTransaction = async (tx: Tx, id: string) => {
 };
 const log = (tx: Tx, v: Viewer | null, transactionId: string | null, action: string, summary: string, opts: { internal?: boolean; data?: unknown } = {}) =>
   tx.insert(s.auditLog).values({ transactionId, actorId: v?.userId ?? null, action, summary, internal: opts.internal ?? false, data: opts.data ?? null });
-
-/* ---- Input rules ---- */
-const text = (label: string, maxLen = 200) => z.string().trim().min(1, `${label} is required.`).max(maxLen, `${label} is too long.`);
-const isoDate = (label: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, `${label} needs a date.`);
-/** People type naira; we keep kobo. */
-const nairaIn = (label: string) => z.coerce.number({ error: `${label} must be a number.` }).positive(`${label} must be more than zero.`).max(1e12, `${label} is too large.`).transform((n) => Math.round(n * 100));
-const optional = <T extends z.ZodType>(t: T) => z.preprocess((v) => (v === "" || v == null ? undefined : v), t.optional());
-const percent = (label: string) => z.coerce.number({ error: `${label} must be a number.` }).min(0.1, `${label} must be at least 0.1%.`).max(100, `${label} cannot be over 100%.`);
-const volume = (label: string) => z.coerce.number({ error: `${label} must be a number.` }).min(0, `${label} cannot be negative.`).max(1e8, `${label} is too large.`);
-
-export const organisationInput = z.object({
-  kind: z.enum(["investor", "investee"]),
-  name: text("Name", 120),
-  sector: optional(z.string().trim().max(80)),
-  location: optional(z.string().trim().max(120)),
-  contactName: optional(z.string().trim().max(120)),
-  contactEmail: optional(z.email("Enter a valid contact email.")),
-});
-export const transactionInput = z.object({
-  title: text("Title", 120),
-  ownerId: z.uuid("Choose the investee."),
-  investorId: z.uuid("Choose the investor."),
-  contractRef: text("Contract reference", 60),
-  principal: nairaIn("Capital deployed"),
-  commodityId: z.uuid("Choose the commodity."),
-  activity: text("Commercial activity", 1000),
-  startsOn: isoDate("Start"),
-  endsOn: isoDate("End"),
-  expectedTonnes: volume("Agreed volume").refine((n) => n > 0, "Agreed volume must be more than zero."),
-  buyPerTonne: optional(nairaIn("Buying price")),
-  sellPerTonne: optional(nairaIn("Selling price")),
-  shortfallThresholdPct: percent("Shortfall limit").default(10),
-  priceDropThresholdPct: percent("Price drop limit").default(10),
-  milestones: z.array(z.object({ title: text("Milestone", 120), dueOn: isoDate("Milestone") })).min(1, "Add at least one milestone.").max(20),
-}).refine((v) => v.endsOn >= v.startsOn, { path: ["endsOn"], message: "The end date is before the start date." });
-export const reportInput = z.object({
-  title: text("Title", 120),
-  visitedOn: isoDate("Visit date").refine((d) => d <= today(), "The visit date is in the future."),
-  location: text("Location", 160),
-  findings: text("Findings", 6000),
-  tonnesToDate: optional(volume("Tonnes counted")),
-  tonnesDueByVisit: optional(volume("Tonnes due by this visit").refine((n) => n > 0, "Tonnes due must be more than zero.")),
-  milestoneIds: z.array(z.uuid()).max(20).default([]),
-});
-export const repaymentInput = z.object({
-  mandateId: z.uuid(), amount: nairaIn("Amount"), reference: text("Bank reference", 80),
-  paidOn: isoDate("Payment date").refine((d) => d <= today(), "The payment date is in the future."),
-});
-export const recommendationInput = z.object({ alertId: z.uuid(), action: text("Recommendation", 1000), owner: text("Who acts", 120), dueOn: optional(isoDate("Due date")) });
-export const manualAlertInput = z.object({ title: text("Risk", 120), detail: text("Detail", 1000), severity: z.enum(["watch", "high", "critical"]) });
 
 export type UploadFile = { name: string; bytes: Buffer };
 export const MAX_UPLOAD = 4 * 1024 * 1024;
@@ -112,15 +62,92 @@ export async function createTransaction(db: Db, v: Viewer, raw: unknown) {
     const owner = orgs.find((o) => o.id === input.ownerId && o.kind === "investee");
     const investor = orgs.find((o) => o.id === investorId && o.kind === "investor");
     if (!owner || !investor) throw new Refused("Choose an investee and an investor from the list.");
-    if (!owner.checkedAt || !investor.checkedAt) throw new Refused("Check the new business under Profiles before you use it.");
+    if (!owner.checkedAt || !investor.checkedAt) throw new Refused("Check the new business under Businesses before you use it.");
     await tx.execute(sql`select pg_advisory_xact_lock(7301)`);
     const [{ last }] = await tx.select({ last: max(s.transactions.ref) }).from(s.transactions);
     const ref = `PM-${String(Number(last?.slice(3) ?? 0) + 1).padStart(4, "0")}`;
     const [t] = await tx.insert(s.transactions).values({ ...rest, ref, createdBy: v.userId }).returning();
     await tx.insert(s.mandates).values({ transactionId: t.id, investorId, contractRef, principal, effectiveFrom: input.startsOn });
-    await tx.insert(s.milestones).values(milestones.map((m) => ({ ...m, transactionId: t.id })));
+    await tx.insert(s.milestones).values(milestones.map(({ title, dueOn }) => ({ title, dueOn, transactionId: t.id })));
     await log(tx, v, t.id, "transaction.created", `Opened the record for ${owner.name}, financed by ${investor.name} with ${naira(principal)}`, { data: { investorId } });
     return t;
+  });
+}
+
+/** Adds something to trade that has no price feed. Its prices are entered by hand and labelled that way. */
+export async function createCommodity(db: Db, v: Viewer, raw: unknown) {
+  assertPrudent(v);
+  const input = commodityInput.parse(raw), slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (!slug) throw new Refused("Use letters or numbers in the name.");
+  return db.transaction(async (tx) => {
+    const [made] = await tx.insert(s.commodities).values({ ...input, slug, staleAfterDays: 7 }).onConflictDoNothing().returning();
+    if (!made) throw new Refused(`${input.name} is already in the list.`);
+    await log(tx, v, null, "commodity.added", `Added ${input.name} to the commodities`, { internal: true });
+    return made;
+  });
+}
+
+/** Changes what was agreed. The old terms stay in the history, with the reason, where both parties can see them. */
+export async function changeAgreement(db: Db, v: Viewer, transactionId: string, raw: unknown) {
+  assertPrudent(v);
+  const { milestones, reason, ...next } = agreementInput.parse(raw);
+  return db.transaction(async (tx) => {
+    const before = await lockTransaction(tx, transactionId);
+    const steps = await tx.select().from(s.milestones).where(eq(s.milestones.transactionId, transactionId));
+    const kept = new Set(milestones.flatMap((m) => (m.id ? [m.id] : [])));
+    if ([...kept].some((id) => !steps.some((m) => m.id === id))) throw new Refused("A milestone does not belong to this transaction.");
+    const removed = steps.filter((m) => !kept.has(m.id)), added = milestones.filter((m) => !m.id);
+    const moved = milestones.filter((m) => { const old = steps.find((x) => x.id === m.id); return old && (old.title !== m.title || old.dueOn !== m.dueOn); });
+    if (removed.length) {
+      const [used] = await tx.select({ id: s.reportMilestones.milestoneId }).from(s.reportMilestones).where(inArray(s.reportMilestones.milestoneId, removed.map((m) => m.id))).limit(1);
+      if (used) throw new Refused(`“${removed.find((m) => m.id === used.id)!.title}” is part of a report, so it cannot be removed.`);
+    }
+
+    const price = (n?: number | null) => (n ? `${naira(n)} a tonne` : "not set");
+    const terms: [string, unknown, unknown, (x: never) => string][] = [
+      ["title", before.title, next.title, (x: string) => `“${x}”`],
+      ["start date", before.startsOn, next.startsOn, day],
+      ["end date", before.endsOn, next.endsOn, day],
+      ["agreed volume", before.expectedTonnes, next.expectedTonnes, tonnesText],
+      ["buying price", before.buyPerTonne ?? null, next.buyPerTonne ?? null, price],
+      ["planned selling price", before.sellPerTonne ?? null, next.sellPerTonne ?? null, price],
+      ["volume limit", before.shortfallThresholdPct, next.shortfallThresholdPct, pct],
+      ["price limit", before.priceDropThresholdPct, next.priceDropThresholdPct, pct],
+    ];
+    const changes = terms.filter(([, a, b]) => a !== b).map(([label, a, b, say]) => `${label} from ${say(a as never)} to ${say(b as never)}`);
+    if (before.activity !== next.activity) changes.push("the commercial activity");
+    for (const m of added) changes.push(`added the milestone “${m.title}”`);
+    for (const m of removed) changes.push(`removed the milestone “${m.title}”`);
+    for (const m of moved) changes.push(`the milestone “${m.title}”, now due ${day(m.dueOn)}`);
+    if (!changes.length) throw new Refused("Nothing is different from the current agreement.");
+
+    await tx.update(s.transactions).set({ ...next, buyPerTonne: next.buyPerTonne ?? null, sellPerTonne: next.sellPerTonne ?? null }).where(eq(s.transactions.id, transactionId));
+    for (const m of moved) await tx.update(s.milestones).set({ title: m.title, dueOn: m.dueOn }).where(eq(s.milestones.id, m.id!));
+    for (const m of removed) {
+      await settle(tx, transactionId, `milestone:${m.id}`, null);
+      await tx.delete(s.milestones).where(eq(s.milestones.id, m.id));
+    }
+    if (added.length) await tx.insert(s.milestones).values(added.map(({ title, dueOn }) => ({ title, dueOn, transactionId })));
+    await log(tx, v, transactionId, "agreement.changed", `Changed the agreement: ${changes.join("; ")}. Reason: ${reason}`, { data: { before: { ...before, milestones: steps }, after: { ...next, milestones } } });
+    await assessRisk(tx, transactionId);
+  });
+}
+
+/** Another investor joins a transaction under their own contract. Investors never see each other's terms. */
+export async function addInvestor(db: Db, v: Viewer, raw: unknown) {
+  assertPrudent(v);
+  const input = investorInput.parse(raw);
+  return db.transaction(async (tx) => {
+    const t = await lockTransaction(tx, input.transactionId);
+    const [org] = await tx.select().from(s.organisations).where(and(eq(s.organisations.id, input.investorId), eq(s.organisations.kind, "investor")));
+    if (!org) throw new Refused("Choose an investor from the list.");
+    if (!org.checkedAt || org.declinedAt) throw new Refused("Check the new business under Businesses before you use it.");
+    const [already] = await tx.select().from(s.mandates).where(and(eq(s.mandates.transactionId, t.id), eq(s.mandates.investorId, org.id)));
+    if (already) throw new Refused(already.endedAt ? `${org.name} already had a contract here, and it has ended.` : `${org.name} already finances this transaction.`);
+    if (input.effectiveFrom > t.endsOn) throw new Refused(`This transaction ends on ${day(t.endsOn)}, before that start date.`);
+    await tx.insert(s.mandates).values(input);
+    await log(tx, v, t.id, "investor.added", `Added ${org.name} as an investor with ${naira(input.principal)}`, { data: { investorId: org.id } });
+    return org.name;
   });
 }
 
@@ -212,7 +239,7 @@ export async function publishReport(db: Db, v: Viewer, id: string) {
 }
 export async function amendReport(db: Db, v: Viewer, id: string, reason: string) {
   assertPrudent(v);
-  const why = text("Reason", 500).parse(reason);
+  const why = agreementInput.shape.reason.parse(reason);
   return db.transaction(async (tx) => {
     const r = await lockReport(tx, id);
     if (r.status !== "published") throw new Refused("Only the current published version can be amended.");

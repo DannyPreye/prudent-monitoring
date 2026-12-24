@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isStale, margin, position, procurementRisk, toPerTonne } from "@/lib/calc";
-import { naira } from "@/lib/format";
+import { change, isStale, margin, position, priceExposure, procurementRisk, toPerTonne } from "@/lib/calc";
+import { inDays, naira } from "@/lib/format";
+import { repaymentInput, transactionInput } from "@/lib/inputs";
+import { concentration, earlySigns, health } from "@/lib/signals";
 import { parseMansa, parseMetalCharts, parseNinjas, parseYahoo } from "@/market/feeds";
 
 describe("figures", () => {
@@ -17,4 +19,26 @@ describe("price feeds", () => {
   it("reads Mansa and dates a monthly average to the month end", () => expect(parseMansa({ data: [{ symbol: "SOYBEAN", price: 445.17, unit: "USD per metric ton", as_of: "2026-11" }, { symbol: "GOLD", price: 1, unit: "USD per troy oz", as_of: "2026-11" }] })).toMatchObject([{ slug: "soybeans", currency: "USD", unit: "metric ton", asOf: new Date("2026-11-30") }]));
   it("reads API Ninjas", () => expect(parseNinjas({ price: 1280, updated: 1798000000, currency_unit: "USX", unit: "bushel" })[0]).toMatchObject({ price: 1280, currency: "USX" }));
   it("finds lithium and refuses a reply without it", () => { expect(parseMetalCharts({ data: [{ symbol: "XAU", price: 1 }, { symbol: "LC", price: 13908, unit: "mt", timestamp: "2026-12-23T00:00:00Z" }] })[0].price).toBe(13908); expect(() => parseMetalCharts({ data: [] })).toThrow(); });
+});
+describe("what the market means", () => {
+  const at = (day: number, value: number) => ({ at: new Date(Date.UTC(2026, 11, day)), value });
+  it("measures a move only when there is an earlier price", () => { expect(change([at(1, 200), at(20, 180)], 30)).toBe(-10); expect(change([at(1, 200)], 30)).toBeNull(); expect(change([], 30)).toBeNull(); });
+  it("ignores prices from before the period", () => expect(change([at(1, 999), at(15, 100), at(20, 90)], 7)).toBe(-10));
+  it("works out value, profit and how far a price can fall", () => expect(priceExposure(80, 100_000_000, 140_000_000)).toEqual({ value: 11_200_000_000, profit: 3_200_000_000, cushionPct: 28.57, tenPctFall: 1_120_000_000 }));
+});
+describe("early signs", () => {
+  const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const trade = { id: "t", expectedTonnes: 100, verifiedTonnes: 95 as number | null, dueTonnes: 100, buyPerTonne: 100, sellPerTonne: 200, shortfallThresholdPct: 10, priceDropThresholdPct: 10, commodity: { name: "Sesame" }, milestones: [{ id: "m", title: "Stock in", dueOn: soon(7), done: false }] };
+  const market = (naira: number, from = naira) => ({ stale: false, nairaPerTonne: naira / 100, commodity: { comparable: true }, latest: { perTonne: naira, perTonneCurrency: "NGN" }, series: [{ at: new Date(Date.now() - 10 * 86_400_000), value: from }, { at: new Date(), value: naira }] });
+  const keys = (...a: Parameters<typeof earlySigns>) => earlySigns(...a).map((x) => x.key.split(":")[0]);
+  it("notices a near deadline and a small shortfall", () => expect(keys(trade)).toEqual(["due", "short"]));
+  it("leaves anything past the limit to the alerts", () => expect(keys({ ...trade, verifiedTonnes: 80 })).toEqual(["due"]));
+  it("notices prices that fell, or sit under the plan or the cost", () => { const calm = { ...trade, verifiedTonnes: 100, milestones: [] }; expect(keys(calm, market(210, 228))).toEqual(["falling"]); expect(keys(calm, market(150))).toEqual(["plan"]); expect(keys(calm, market(90))).toEqual(["loss"]); expect(keys(calm, { ...market(90), stale: true })).toEqual([]); });
+  it("notices when one business holds most of the money", () => { const of = (name: string, outstanding: number) => ({ id: name, outstanding, owner: { name } }); expect(concentration([of("Alpha", 80), of("Horizon", 50)])?.title).toContain("62%"); expect(concentration([of("Alpha", 50), of("Horizon", 50)])).toBeNull(); expect(concentration([of("Alpha", 80)])).toBeNull(); });
+  it("sums up a transaction in one word", () => { expect(health({ alerts: [{ severity: "watch" }, { severity: "high" }], outstanding: 1, verifiedTonnes: 1 })).toBe("high"); expect(health({ alerts: [], outstanding: 0, verifiedTonnes: 1 })).toBe("repaid"); expect(health({ alerts: [], outstanding: 1, verifiedTonnes: null })).toBe("uncounted"); });
+});
+describe("typing amounts and dates", () => {
+  it("accepts commas and the naira sign", () => { const base = { mandateId: "5f0f7a3e-3f0c-4a53-9a52-0d6b0a1d8c11", reference: "R", paidOn: "2026-12-01" }; expect(repaymentInput.parse({ ...base, amount: "₦50,000,000" }).amount).toBe(5_000_000_000); expect(() => repaymentInput.parse({ ...base, amount: "fifty" })).toThrow("must be a number"); expect(() => repaymentInput.parse({ ...base, amount: "" })).toThrow("more than zero"); });
+  it("checks the dates even while other answers are missing", () => { const r = transactionInput.safeParse({ startsOn: "2027-02-01", endsOn: "2027-01-01", milestones: [] }); expect(r.error!.issues.map((i) => i.message)).toContain("The end date is before the start date."); });
+  it("says how far away a date is", () => { expect(inDays("2026-12-31", "2026-12-24")).toBe("in 7 days"); expect(inDays("2026-12-21", "2026-12-24")).toBe("3 days ago"); expect(inDays("2026-12-25", "2026-12-24")).toBe("tomorrow"); expect(inDays("2027-04-30", "2026-12-24")).toBe("in 4 months"); });
 });

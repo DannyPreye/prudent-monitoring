@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as s from "@/db/schema";
-import { getEvidenceFile, getTransaction, listMarkets, listTransactions } from "@/server/read";
+import { countWaiting, getEvidenceFile, getTransaction, listActivity, listMarkets, listReports, listRisks, listTransactions } from "@/server/read";
 import { samplePdf } from "@/server/seed";
 import * as svc from "@/server/services";
 import { world } from "./helpers";
@@ -38,9 +38,17 @@ describe("who can see what", () => {
     const id = (await find(w, w.a, "Horizon Trading")).id, staff = (await getTransaction(w.db, w.desk, id))!;
     for (const v of [w.a, w.horizon]) { const t = (await getTransaction(w.db, v, id))!; expect(t.reports).toHaveLength(0); expect(t.verifiedTonnes).toBeNull(); expect(t.history.some((h) => h.internal)).toBe(false); expect(await getEvidenceFile(w.db, v, staff.reports[0].evidence[0].id)).toBeNull(); }
   });
+  it("keeps the lists of reports, risks and activity inside the same limits", async () => {
+    const titles = async (v: W["a"]) => (await listReports(w.db, v)).map((r) => r.title);
+    expect(await titles(w.a)).toEqual(["Warehouse count, Kano"]); expect(await titles(w.b)).toEqual(["Stockpile inspection, Nasarawa"]); expect(await titles(w.horizon)).toEqual([]); expect(await titles(w.desk)).toHaveLength(3);
+    expect((await listRisks(w.db, w.a)).map((r) => r.owner)).toEqual(["Alpha Commodities"]); expect(await listRisks(w.db, w.b)).toEqual([]);
+    for (const v of [w.a, w.b, w.alpha, w.horizon]) for (const h of await listActivity(w.db, v)) { expect(h.internal).toBe(false); expect(h.transactionId).toBeTruthy(); }
+    expect((await listActivity(w.db, w.b)).every((h) => h.transaction === "Lithium ore from Nasarawa")).toBe(true); expect((await listActivity(w.db, w.desk)).some((h) => h.internal)).toBe(true);
+    expect(await countWaiting(w.db, w.a)).toEqual({ risks: 1, reports: 0, businesses: 0 }); expect(await countWaiting(w.db, w.b)).toMatchObject({ risks: 0 }); expect(await countWaiting(w.db, w.desk)).toEqual({ risks: 1, reports: 1, businesses: 0 });
+  });
   it("refuses every change from a client", async () => {
     const t = await find(w, w.a, "Alpha Commodities"), r = (await getTransaction(w.db, w.desk, t.id))!.reports[0];
-    for (const v of [w.a, w.alpha]) for (const job of [() => svc.recordRepayment(w.db, v, {}), () => svc.verifyReport(w.db, v, r.id), () => svc.publishReport(w.db, v, r.id), () => svc.amendReport(w.db, v, r.id, "x"), () => svc.endMandate(w.db, v, t.investors[0].id), () => svc.resolveAlert(w.db, v, t.alerts[0].id), () => svc.recommend(w.db, v, {}), () => svc.createTransaction(w.db, v, {}), () => svc.saveDraft(w.db, v, { transactionId: t.id }, {}), () => svc.raiseAlert(w.db, v, t.id, {}), () => svc.createOrganisation(w.db, v, {}), () => svc.updateOrganisation(w.db, v, t.ownerId, {}), () => svc.removeEvidence(w.db, v, r.evidence[0].id), () => svc.returnToDraft(w.db, v, r.id)])
+    for (const v of [w.a, w.alpha]) for (const job of [() => svc.recordRepayment(w.db, v, {}), () => svc.verifyReport(w.db, v, r.id), () => svc.publishReport(w.db, v, r.id), () => svc.amendReport(w.db, v, r.id, "x"), () => svc.endMandate(w.db, v, t.investors[0].id), () => svc.resolveAlert(w.db, v, t.alerts[0].id), () => svc.recommend(w.db, v, {}), () => svc.createTransaction(w.db, v, {}), () => svc.saveDraft(w.db, v, { transactionId: t.id }, {}), () => svc.raiseAlert(w.db, v, t.id, {}), () => svc.createOrganisation(w.db, v, {}), () => svc.createCommodity(w.db, v, {}), () => svc.changeAgreement(w.db, v, t.id, {}), () => svc.addInvestor(w.db, v, {}), () => svc.updateOrganisation(w.db, v, t.ownerId, {}), () => svc.removeEvidence(w.db, v, r.evidence[0].id), () => svc.returnToDraft(w.db, v, r.id)])
       await expect(job()).rejects.toThrow("Only Prudent can do this.");
   });
   it("keeps access in force while money is owed, and only then lets Prudent end it", async () => {
@@ -88,5 +96,39 @@ describe("the eight steps", () => {
     const add = (perTonne: number, d: string) => w.db.insert(s.pricePoints).values({ commodityId: t.commodityId, source: "Test", sourceUrl: "https://x.example", method: "api", price: perTonne, currency: "NGN", unit: "tonne", perTonne, perTonneCurrency: "NGN", asOf: new Date(d) });
     await add(1000, "2027-01-01"); await add(910, "2027-01-05"); await svc.assessAll(w.db); expect((await find(w, w.a, "Alpha Commodities")).alerts).toHaveLength(1);
     await add(800, "2027-01-09"); await svc.assessAll(w.db); await svc.assessAll(w.db); expect((await find(w, w.a, "Alpha Commodities")).alerts.filter((a) => a.kind === "price_drop")).toMatchObject([{ measuredPct: 20 }]);
+  });
+});
+
+describe("managing a record after it is opened", () => {
+  let w: W; beforeAll(async () => { w = await world(); });
+  const terms = async () => { const t = (await getTransaction(w.db, w.desk, (await find(w, w.desk, "Alpha Commodities")).id))!; const { title, activity, startsOn, endsOn, expectedTonnes, buyPerTonne, sellPerTonne, shortfallThresholdPct, priceDropThresholdPct } = t; return { t, now: { title, activity, startsOn, endsOn, expectedTonnes, buyPerTonne: buyPerTonne! / 100, sellPerTonne: sellPerTonne! / 100, shortfallThresholdPct, priceDropThresholdPct, milestones: t.milestones.map(({ id, title, dueOn }) => ({ id, title, dueOn })) } }; };
+  it("changes the agreement, says why to both parties and checks the risks again", async () => {
+    const { t, now } = await terms();
+    await expect(svc.changeAgreement(w.db, w.desk, t.id, now)).rejects.toThrow("Reason"); await expect(svc.changeAgreement(w.db, w.desk, t.id, { ...now, reason: "x" })).rejects.toThrow("Nothing is different");
+    await expect(svc.changeAgreement(w.db, w.desk, t.id, { ...now, reason: "x", milestones: now.milestones.slice(1) })).rejects.toThrow("part of a report");
+    await svc.changeAgreement(w.db, w.desk, t.id, { ...now, shortfallThresholdPct: 25, milestones: [...now.milestones.slice(0, 3), { title: "Export permit issued", dueOn: "2027-02-01" }], reason: "Both parties signed a side letter" });
+    for (const v of [w.a, w.alpha]) {
+      const seen = (await getTransaction(w.db, v, t.id))!;
+      expect(seen.alerts).toHaveLength(0); expect(seen.milestones.map((m) => m.title)).toEqual(["Buying agents funded", "Full volume in warehouse", "Quality certificate issued", "Export permit issued"]); expect(seen.milestones[0].done).toBe(true);
+      expect(seen.history.find((h) => h.action === "agreement.changed")!.summary).toMatch(/volume limit from 10% to 25%.*Reason: Both parties signed/);
+    }
+  });
+  it("clears the alert of a milestone that was removed", async () => {
+    const { t, now } = await terms(), step = { title: "Missed step", dueOn: "2026-11-01" };
+    await svc.changeAgreement(w.db, w.desk, t.id, { ...now, milestones: [...now.milestones, step], reason: "Add" }); expect((await find(w, w.a, "Alpha Commodities")).alerts.map((a) => a.kind)).toEqual(["milestone_overdue"]);
+    await svc.changeAgreement(w.db, w.desk, t.id, { ...now, reason: "Remove" }); expect((await find(w, w.a, "Alpha Commodities")).alerts).toEqual([]);
+  });
+  it("adds a second investor who sees only their own contract", async () => {
+    const { t } = await terms(), orgs = await w.db.select().from(s.organisations), org = (n: string) => orgs.find((o) => o.name === n)!.id;
+    const input = { transactionId: t.id, investorId: org("Investor B"), contractRef: "INV-B/ALPHA/01", principal: "30,000,000", effectiveFrom: "2026-12-20" };
+    await expect(svc.addInvestor(w.db, w.desk, { ...input, investorId: org("Horizon Trading") })).rejects.toThrow("from the list"); await expect(svc.addInvestor(w.db, w.desk, { ...input, investorId: org("Investor A") })).rejects.toThrow("already finances"); await expect(svc.addInvestor(w.db, w.desk, { ...input, effectiveFrom: "2028-01-01" })).rejects.toThrow("before that start date");
+    await svc.addInvestor(w.db, w.desk, input);
+    const b = (await getTransaction(w.db, w.b, t.id))!, a = (await getTransaction(w.db, w.a, t.id))!, owner = (await getTransaction(w.db, w.alpha, t.id))!;
+    expect([b.principal, a.principal, owner.principal]).toEqual([30 * M, 100 * M, 130 * M]); expect(b.investors.map((i) => i.name)).toEqual(["Investor B"]); expect(b.repayments).toHaveLength(0); expect(owner.investors).toHaveLength(2);
+    expect(JSON.stringify(a.history)).not.toContain("Investor B"); expect(JSON.stringify(b.history)).not.toContain("₦100m"); expect(JSON.stringify(await listActivity(w.db, w.a))).not.toContain("Investor B");
+  });
+  it("adds a commodity once", async () => {
+    await svc.createCommodity(w.db, w.desk, { name: "Cocoa beans", benchmark: "Ondo farm gate price" });
+    await expect(svc.createCommodity(w.db, w.desk, { name: "cocoa  Beans", benchmark: "x" })).rejects.toThrow("already in the list"); expect((await listMarkets(w.db, w.desk)).find((m) => m.commodity.slug === "cocoa-beans")).toMatchObject({ latest: null, stale: false });
   });
 });

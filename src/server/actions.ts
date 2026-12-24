@@ -10,13 +10,14 @@ import { recordPrice, refreshMarket } from "@/market/refresh";
 import { NotAllowed, Refused, type Viewer } from "./access";
 import { auth, currentPerson, requireViewer, siteUrl } from "./auth";
 import { isLockedDemo } from "./demo";
+import { naira } from "@/lib/format";
 import * as joining from "./joining";
 import { mailReady, mails, mustConfirm, sendMail, testSender, type Sent } from "./mail";
 import * as people from "./people";
 import * as svc from "./services";
 
-export type FormState = { error?: string; fields?: Record<string, string>; done?: string; n?: number; /** A one-time link, shown once. */ link?: string };
-type Outcome = { done?: string; to?: string; link?: string };
+export type FormState = { error?: string; fields?: Record<string, string>; done?: string; n?: number; /** A one-time link, shown once. */ link?: string; /** Something just created, so a form can select it. */ made?: { id: string; name: string } };
+type Outcome = Pick<FormState, "done" | "link" | "made"> & { to?: string };
 
 /** Signs in, runs, and turns expected failures into words. Unexpected ones are logged, not shown. */
 async function act(run: (db: Db, v: Viewer) => Promise<Outcome>): Promise<FormState> {
@@ -33,7 +34,7 @@ async function act(run: (db: Db, v: Viewer) => Promise<Outcome>): Promise<FormSt
   }
   revalidatePath("/", "layout");
   if (out.to) redirect(out.to);
-  return { done: out.done ?? "Saved.", link: out.link, n: Date.now() };
+  return { done: out.done ?? "Saved.", link: out.link, made: out.made, n: Date.now() };
 }
 const plain = (f: FormData) => Object.fromEntries([...f.entries()].filter(([k, v]) => typeof v === "string" && !k.startsWith("$")));
 const s = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -162,25 +163,37 @@ export const confirmBusiness = async (_: FormState, f: FormData) => act(async (d
 export const connectBusiness = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `Connected to ${await joining.connectBusiness(db, v, s(f, "id"))}.` }));
 export const declineBusiness = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `${await joining.declineBusiness(db, v, s(f, "id"))} was declined and its accounts switched off.` }));
 
-export const createOrganisation = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `${(await svc.createOrganisation(db, v, plain(f))).name} now has a profile.` }));
-export const updateOrganisation = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.updateOrganisation(db, v, s(f, "id"), plain(f)); return { done: "Profile updated." }; });
-export const createTransaction = async (_: FormState, f: FormData) => act(async (db, v) => {
-  const due = f.getAll("milestoneDue");
-  const milestones = f.getAll("milestoneTitle").map((title, i) => ({ title, dueOn: due[i] })).filter((m) => m.title || m.dueOn);
-  return { to: `/transactions/${(await svc.createTransaction(db, v, { ...plain(f), milestones })).id}` };
+export const createOrganisation = async (_: FormState, f: FormData) => act(async (db, v) => {
+  const { id, name } = await svc.createOrganisation(db, v, plain(f));
+  return { done: `${name} was added.`, made: { id, name } };
 });
+export const createCommodity = async (_: FormState, f: FormData) => act(async (db, v) => {
+  const { id, name } = await svc.createCommodity(db, v, plain(f));
+  return { done: `${name} was added. Enter its prices by hand.`, made: { id, name } };
+});
+export const updateOrganisation = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.updateOrganisation(db, v, s(f, "id"), plain(f)); return { done: "Details saved." }; });
+const milestonesIn = (f: FormData) => {
+  const due = f.getAll("milestoneDue"), id = f.getAll("milestoneId");
+  return f.getAll("milestoneTitle").map((title, i) => ({ id: id[i], title, dueOn: due[i] })).filter((m) => m.title || m.dueOn);
+};
+export const createTransaction = async (_: FormState, f: FormData) => act(async (db, v) => ({ to: `/transactions/${(await svc.createTransaction(db, v, { ...plain(f), milestones: milestonesIn(f) })).id}?opened=1` }));
+export const changeAgreement = async (_: FormState, f: FormData) => act(async (db, v) => {
+  await svc.changeAgreement(db, v, s(f, "transactionId"), { ...plain(f), milestones: milestonesIn(f) });
+  return { to: `/transactions/${s(f, "transactionId")}?tab=agreement&changed=1` };
+});
+export const addInvestor = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `${await svc.addInvestor(db, v, plain(f))} can see this transaction now.` }));
 export const saveDraft = async (_: FormState, f: FormData) => act(async (db, v) => {
   const files = await Promise.all(f.getAll("files").filter((x): x is File => x instanceof File && x.size > 0).map(async (x) => ({ name: x.name, bytes: Buffer.from(await x.arrayBuffer()) })));
   const transactionId = s(f, "transactionId");
   const id = await svc.saveDraft(db, v, { transactionId, reportId: s(f, "reportId") || undefined }, { ...plain(f), milestoneIds: f.getAll("milestoneIds") }, files);
   if (f.get("verify")) await svc.verifyReport(db, v, id);
-  return { to: `/transactions/${transactionId}/reports/${id}` };
+  return { to: `/transactions/${transactionId}/reports/${id}?saved=${f.get("verify") ? "verified" : "draft"}` };
 });
 export const removeEvidence = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.removeEvidence(db, v, s(f, "id")); return { done: "File removed." }; });
 export const returnToDraft = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.returnToDraft(db, v, s(f, "id")); return { done: "Back to draft." }; });
 export const publishReport = async (_: FormState, f: FormData) => act(async (db, v) => ({ to: `/transactions/${await svc.publishReport(db, v, s(f, "id"))}?published=1` }));
 export const amendReport = async (_: FormState, f: FormData) => act(async (db, v) => ({ to: `/transactions/${s(f, "transactionId")}/reports/${await svc.amendReport(db, v, s(f, "id"), s(f, "reason"))}` }));
-export const recordRepayment = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.recordRepayment(db, v, plain(f)); return { done: "Repayment recorded. Exposure is updated for everyone." }; });
+export const recordRepayment = async (_: FormState, f: FormData) => act(async (db, v) => { const { outstanding } = await svc.recordRepayment(db, v, plain(f)); return { done: `Repayment recorded. ${outstanding ? `${naira(outstanding)} is still outstanding` : "Nothing is outstanding now"}.` }; });
 export const endMandate = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.endMandate(db, v, s(f, "id")); return { done: "Access ended." }; });
 export const raiseAlert = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.raiseAlert(db, v, s(f, "transactionId"), plain(f)); return { done: "Alert raised. Both parties can see it." }; });
 export const recommend = async (_: FormState, f: FormData) => act(async (db, v) => { await svc.recommend(db, v, plain(f)); return { done: "Recommendation shared with both parties." }; });

@@ -1,4 +1,4 @@
-import { isNull, and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { isStale, position } from "@/lib/calc";
@@ -9,6 +9,13 @@ const by = <T, K>(rows: T[], key: (r: T) => K) => {
   for (const r of rows) (m.get(key(r)) ?? m.set(key(r), []).get(key(r))!).push(r);
   return m;
 };
+
+/** Clients never see internal entries, and an investor never sees what concerns another investor. */
+const readableHistory = (viewer: Viewer) =>
+  viewer.role === "prudent" ? undefined : and(
+    eq(s.auditLog.internal, false),
+    viewer.role === "investor" ? sql`(${s.auditLog.data}->>'investorId' is null or ${s.auditLog.data}->>'investorId' = ${viewer.orgId})` : undefined,
+  );
 
 /** Transactions this viewer may see, with every figure derived from the records underneath. */
 export async function listTransactions(db: Db, viewer: Viewer, onlyId?: string) {
@@ -62,9 +69,7 @@ export async function getTransaction(db: Db, viewer: Viewer, id: string) {
     base.investors.length ? db.select().from(s.repayments).where(inArray(s.repayments.mandateId, base.investors.map((i) => i.id))).orderBy(desc(s.repayments.paidOn)) : [],
     db.select().from(s.alerts).where(eq(s.alerts.transactionId, id)).orderBy(asc(s.alerts.status), desc(s.alerts.raisedAt)),
     db.select({ r: s.recommendations }).from(s.recommendations).innerJoin(s.alerts, eq(s.alerts.id, s.recommendations.alertId)).where(eq(s.alerts.transactionId, id)).orderBy(asc(s.recommendations.createdAt)),
-    db.select().from(s.auditLog).where(and(eq(s.auditLog.transactionId, id),
-      staff ? undefined : eq(s.auditLog.internal, false),
-      viewer.role === "investor" ? sql`(${s.auditLog.data}->>'investorId' is null or ${s.auditLog.data}->>'investorId' = ${viewer.orgId})` : undefined)).orderBy(desc(s.auditLog.createdAt)).limit(200),
+    db.select().from(s.auditLog).where(and(eq(s.auditLog.transactionId, id), readableHistory(viewer))).orderBy(desc(s.auditLog.createdAt)).limit(200),
   ]);
   const name = new Map(people.map((p) => [p.id, p.name]));
   const who = (id: string | null) => (id ? name.get(id) ?? "Prudent" : null);
@@ -114,6 +119,60 @@ export async function listMarkets(db: Db, viewer: Viewer) {
   return Promise.all(ids.map((id) => getMarket(db, id)));
 }
 export const listFeedRuns = (db: Db) => db.select().from(s.feedRuns).orderBy(asc(s.feedRuns.source));
+
+/* ---- Across every transaction the viewer may see ---- */
+const aboutTransaction = { transactionId: s.transactions.id, ref: s.transactions.ref, transaction: s.transactions.title, owner: s.organisations.name, commodity: s.commodities.name, slug: s.commodities.slug };
+
+/** Clients get the current published version of each report. Prudent also gets drafts. */
+export async function listReports(db: Db, viewer: Viewer) {
+  const files = db.select({ reportId: s.evidence.reportId, n: count().as("n") }).from(s.evidence).groupBy(s.evidence.reportId).as("files");
+  return db.select({
+    id: s.reports.id, title: s.reports.title, status: s.reports.status, version: s.reports.version, visitedOn: s.reports.visitedOn, location: s.reports.location, findings: s.reports.findings,
+    tonnes: s.reports.tonnesToDate, due: s.reports.tonnesDueByVisit, expected: s.transactions.expectedTonnes, publishedAt: s.reports.publishedAt, files: sql<number>`coalesce(${files.n}, 0)`.mapWith(Number), ...aboutTransaction,
+  }).from(s.reports)
+    .innerJoin(s.transactions, eq(s.transactions.id, s.reports.transactionId))
+    .innerJoin(s.organisations, eq(s.organisations.id, s.transactions.ownerId))
+    .innerJoin(s.commodities, eq(s.commodities.id, s.transactions.commodityId))
+    .leftJoin(files, eq(files.reportId, s.reports.id))
+    .where(and(visibleTo(viewer, db), viewer.role === "prudent" ? ne(s.reports.status, "superseded") : eq(s.reports.status, "published")))
+    .orderBy(desc(s.reports.visitedOn), desc(s.reports.createdAt));
+}
+export type ReportRow = Awaited<ReturnType<typeof listReports>>[number];
+
+/** Every alert with its recommendations: open first, then the most serious. */
+export async function listRisks(db: Db, viewer: Viewer) {
+  const rows = await db.select({ a: s.alerts, ...aboutTransaction }).from(s.alerts)
+    .innerJoin(s.transactions, eq(s.transactions.id, s.alerts.transactionId))
+    .innerJoin(s.organisations, eq(s.organisations.id, s.transactions.ownerId))
+    .innerJoin(s.commodities, eq(s.commodities.id, s.transactions.commodityId))
+    .where(visibleTo(viewer, db)).orderBy(asc(s.alerts.status), desc(s.alerts.severity), desc(s.alerts.raisedAt));
+  if (!rows.length) return [];
+  const recs = by(await db.select().from(s.recommendations).where(inArray(s.recommendations.alertId, rows.map((r) => r.a.id))).orderBy(asc(s.recommendations.createdAt)), (r) => r.alertId);
+  return rows.map(({ a, ...about }) => ({ ...a, ...about, recommendations: recs.get(a.id) ?? [] }));
+}
+export type RiskRow = Awaited<ReturnType<typeof listRisks>>[number];
+
+/** The latest changes, newest first. Prudent also sees changes to businesses and accounts. */
+export async function listActivity(db: Db, viewer: Viewer, limit = 100) {
+  const mine = viewer.role === "prudent" ? undefined : and(isNotNull(s.auditLog.transactionId), visibleTo(viewer, db));
+  return db.select({ id: s.auditLog.id, action: s.auditLog.action, summary: s.auditLog.summary, internal: s.auditLog.internal, createdAt: s.auditLog.createdAt, actor: s.user.name, transactionId: s.transactions.id, transaction: s.transactions.title })
+    .from(s.auditLog).leftJoin(s.transactions, eq(s.transactions.id, s.auditLog.transactionId)).leftJoin(s.user, eq(s.user.id, s.auditLog.actorId))
+    .where(and(mine, readableHistory(viewer))).orderBy(desc(s.auditLog.createdAt)).limit(limit);
+}
+export type ActivityRow = Awaited<ReturnType<typeof listActivity>>[number];
+
+/** Numbers beside the menu items, so people can see where they are needed. */
+export async function countWaiting(db: Db, viewer: Viewer) {
+  const n = async (q: Promise<{ n: number }[]>) => (await q)[0].n;
+  const openAlerts = n(db.select({ n: count() }).from(s.alerts).innerJoin(s.transactions, eq(s.transactions.id, s.alerts.transactionId)).where(and(visibleTo(viewer, db), ne(s.alerts.status, "resolved"))));
+  if (viewer.role !== "prudent") return { risks: await openAlerts, reports: 0, businesses: 0 };
+  const [risks, reports, businesses] = await Promise.all([
+    openAlerts,
+    n(db.select({ n: count() }).from(s.reports).where(inArray(s.reports.status, ["draft", "verified"]))),
+    n(db.select({ n: count() }).from(s.organisations).where(and(isNull(s.organisations.checkedAt), isNull(s.organisations.declinedAt)))),
+  ]);
+  return { risks, reports, businesses };
+}
 
 /** What Prudent should do next, most urgent first. */
 export async function getDesk(db: Db) {

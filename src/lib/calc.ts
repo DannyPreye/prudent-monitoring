@@ -33,6 +33,24 @@ export function margin(buy: number, sell: number) {
   return { perTonne: sell - buy, pct: sell ? round2(((sell - buy) / sell) * 100) : 0 };
 }
 
+/** How far a price moved over the last `days`, in percent. Null when there is no earlier price to compare. */
+export function change(series: { at: Date; value: number }[], days: number) {
+  const last = series.at(-1);
+  const first = last && series.find((p) => p.at.getTime() >= last.at.getTime() - days * 86_400_000);
+  return !first || first === last ? null : round2(((last.value - first.value) / first.value) * 100);
+}
+
+/** What the market means for goods already bought. Prices are kobo per tonne. */
+export function priceExposure(tonnes: number, buy: number, market: number) {
+  return {
+    value: Math.round(market * tonnes),
+    profit: Math.round((market - buy) * tonnes),
+    /** How far the price can fall before a sale only covers what the goods cost. */
+    cushionPct: round2(((market - buy) / market) * 100),
+    tenPctFall: Math.round(market * 0.1 * tonnes),
+  };
+}
+
 const KG_PER_BUSHEL: Record<string, number> = { soybeans: 27.2155 };
 export function toPerTonne(price: number, unit: string, slug: string) {
   const u = unit.toLowerCase();
