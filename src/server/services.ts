@@ -209,7 +209,7 @@ export async function verifyReport(db: Db, v: Viewer, id: string) {
     const r = await lockReport(tx, id);
     if (r.status !== "draft") throw new Refused("Only a draft can be verified.");
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.evidence).where(eq(s.evidence.reportId, id));
-    if (!n) throw new Refused("Attach at least one piece of evidence before verifying.");
+    if (!n) throw new Refused("Add at least one file before you verify this report.");
     await tx.update(s.reports).set({ status: "verified", verifiedBy: v.userId, verifiedAt: new Date() }).where(eq(s.reports.id, id));
     await log(tx, v, r.transactionId, "report.verified", `Verified “${r.title}” (version ${r.version})`, { internal: true });
   });

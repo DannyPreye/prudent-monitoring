@@ -1,53 +1,58 @@
 import { z } from "zod";
 import { today } from "./format";
 
-/** Every rule for what people may type. The server decides with these; forms use them to warn early. */
-const text = (label: string, maxLen = 200) =>
-  z.string({ error: `${label} is required.` }).trim().min(1, `${label} is required.`).max(maxLen, `${label} is too long.`);
-const isoDate = (label: string) => z.string({ error: `${label} needs a date.` }).regex(/^\d{4}-\d{2}-\d{2}$/, `${label} needs a date.`);
-const pastDate = (label: string) => isoDate(label).refine((d) => d <= today(), `The ${label.toLowerCase()} is in the future.`);
+/** Every rule for what people may type, in words that say what to do. The server decides with these; forms use them to warn early. */
+const words = (missing: string, most = 200) => z.string({ error: missing }).trim().min(1, missing).max(most, `Use ${most} characters or fewer.`);
+const isoDate = (missing: string) => z.string({ error: missing }).regex(/^\d{4}-\d{2}-\d{2}$/, missing);
+const pastDate = (missing: string) => isoDate(missing).refine((d) => d <= today(), "This date is in the future.");
 const optional = <T extends z.ZodType>(t: T) => z.preprocess((v) => (v === "" || v == null ? undefined : v), t.optional());
 
 /** Accepts "50,000,000" and "₦50,000,000" as well as plain digits. */
-const plainNumber = (v: unknown) => (typeof v === "string" ? v.replace(/[₦,\s]/g, "") : v);
-const number = (label: string) => z.coerce.number({ error: `${label} must be a number.` });
+const plain = (v: unknown) => (typeof v === "string" ? v.replace(/[₦,\s]/g, "") || undefined : v);
+const figure = (missing: string) => z.coerce.number({ error: missing });
+const TOO_BIG = "This is too large. Check the zeros.";
 /** People type naira; we keep kobo. */
-const naira = (label: string) =>
-  z.preprocess(plainNumber, number(label).positive(`${label} must be more than zero.`).max(1e12, `${label} is too large.`).transform((n) => Math.round(n * 100)));
-const percent = (label: string) =>
-  z.preprocess(plainNumber, number(label).min(0.1, `${label} must be at least 0.1%.`).max(100, `${label} cannot be over 100%.`));
-const volume = (label: string) =>
-  z.preprocess(plainNumber, number(label).min(0, `${label} cannot be negative.`).max(1e8, `${label} is too large.`));
-const someVolume = (label: string) =>
-  z.preprocess(plainNumber, number(label).positive(`${label} must be more than zero.`).max(1e8, `${label} is too large.`));
+const naira = (missing: string) => z.preprocess(plain, figure(missing).positive("This must be more than zero.").max(1e12, TOO_BIG).transform((n) => Math.round(n * 100)));
+const percent = () => z.preprocess(plain, figure("Enter a limit from 0.1 to 100.").min(0.1, "Enter a limit from 0.1 to 100.").max(100, "Enter a limit from 0.1 to 100."));
+const volume = (missing: string) => z.preprocess(plain, figure(missing).min(0, "This cannot be below zero.").max(1e8, TOO_BIG));
+const someVolume = (missing: string) => z.preprocess(plain, figure(missing).positive("This must be more than zero.").max(1e8, TOO_BIG));
 
 export const organisationInput = z.object({
   kind: z.enum(["investor", "investee"]),
-  name: text("Name", 120),
-  sector: optional(z.string().trim().max(80)),
-  location: optional(z.string().trim().max(120)),
-  contactName: optional(z.string().trim().max(120)),
-  contactEmail: optional(z.email("Enter a valid contact email.")),
+  name: words("Enter the name of the business.", 120),
+  sector: optional(z.string().trim().max(80, "Use 80 characters or fewer.")),
+  location: optional(z.string().trim().max(120, "Use 120 characters or fewer.")),
+  contactName: optional(z.string().trim().max(120, "Use 120 characters or fewer.")),
+  contactEmail: optional(z.email("Enter a valid email address.")),
 });
-export const commodityInput = z.object({ name: text("Name", 60), benchmark: text("What the price describes", 120) });
+export const commodityInput = z.object({ name: words("Name the commodity.", 60), benchmark: words("Say what the price describes.", 120) });
+export const priceInput = z.object({
+  commodityId: z.uuid("Choose the commodity."),
+  price: z.preprocess(plain, figure("Enter the price in figures.").positive("This must be more than zero.").max(1e12, TOO_BIG)),
+  currency: z.enum(["NGN", "USD"]),
+  unit: z.enum(["kg", "tonne"]),
+  source: words("Say where the price came from.", 80),
+  sourceUrl: z.url({ protocol: /^https?$/, error: "Paste the full link to the source." }),
+  asOf: pastDate("Choose the date of the price."),
+});
 
 /** What the parties agreed. Used when a transaction is opened and when the agreement changes. */
 const agreement = {
-  title: text("Title", 120),
-  activity: text("Commercial activity", 1000),
-  startsOn: isoDate("Start"),
-  endsOn: isoDate("End"),
-  expectedTonnes: someVolume("Agreed volume"),
-  buyPerTonne: optional(naira("Buying price")),
-  sellPerTonne: optional(naira("Selling price")),
-  shortfallThresholdPct: percent("Shortfall limit").default(10),
-  priceDropThresholdPct: percent("Price drop limit").default(10),
+  title: words("Give the transaction a short title.", 120),
+  activity: words("Describe the commercial activity.", 1000),
+  startsOn: isoDate("Choose the start date."),
+  endsOn: isoDate("Choose the end date."),
+  expectedTonnes: someVolume("Enter the agreed volume in figures."),
+  buyPerTonne: optional(naira("Enter the buying price in figures.")),
+  sellPerTonne: optional(naira("Enter the selling price in figures.")),
+  shortfallThresholdPct: percent().default(10),
+  priceDropThresholdPct: percent().default(10),
   milestones: z
-    .array(z.object({ id: optional(z.uuid()), title: text("Milestone", 120), dueOn: isoDate("Milestone") }))
+    .array(z.object({ id: optional(z.uuid()), title: words("Say what has to happen.", 120), dueOn: isoDate("Choose a date.") }))
     .min(1, "Add at least one milestone.")
     .max(20, "Use 20 milestones or fewer."),
 };
-const contract = { investorId: z.uuid("Choose the investor."), contractRef: text("Contract reference", 60), principal: naira("Capital deployed") };
+const contract = { investorId: z.uuid("Choose the investor."), contractRef: words("Enter the contract reference.", 60), principal: naira("Enter the capital deployed in figures.") };
 /** Checked as soon as both dates are there, even while other answers are missing. */
 const datesInOrder = {
   path: ["endsOn"],
@@ -60,28 +65,28 @@ const datesInOrder = {
 export const transactionInput = z
   .object({ ...agreement, ...contract, ownerId: z.uuid("Choose the investee."), commodityId: z.uuid("Choose the commodity.") })
   .refine((v) => v.endsOn >= v.startsOn, datesInOrder);
-export const agreementInput = z.object({ ...agreement, reason: text("Reason", 500) }).refine((v) => v.endsOn >= v.startsOn, datesInOrder);
-export const investorInput = z.object({ ...contract, transactionId: z.uuid(), effectiveFrom: isoDate("Start") });
+export const agreementInput = z.object({ ...agreement, reason: words("Say why the agreement is changing.", 500) }).refine((v) => v.endsOn >= v.startsOn, datesInOrder);
+export const investorInput = z.object({ ...contract, transactionId: z.uuid(), effectiveFrom: isoDate("Choose the date the contract starts.") });
 
 export const reportInput = z.object({
-  title: text("Title", 120),
-  visitedOn: pastDate("Visit date"),
-  location: text("Location", 160),
-  findings: text("Findings", 6000),
-  tonnesToDate: optional(volume("Tonnes counted")),
-  tonnesDueByVisit: optional(someVolume("Tonnes due by this visit")),
+  title: words("Give the report a title.", 120),
+  visitedOn: pastDate("Choose the date of the visit."),
+  location: words("Say where the visit took place.", 160),
+  findings: words("Write down what you found.", 6000),
+  tonnesToDate: optional(volume("Enter the tonnes counted in figures.")),
+  tonnesDueByVisit: optional(someVolume("Enter the tonnes due in figures.")),
   milestoneIds: z.array(z.uuid()).max(20).default([]),
 });
 export const repaymentInput = z.object({
   mandateId: z.uuid("Choose the investor."),
-  amount: naira("Amount"),
-  reference: text("Bank reference", 80),
-  paidOn: pastDate("Payment date"),
+  amount: naira("Enter the amount in figures."),
+  reference: words("Enter the bank reference.", 80),
+  paidOn: pastDate("Choose the date it was paid."),
 });
 export const recommendationInput = z.object({
   alertId: z.uuid(),
-  action: text("Recommendation", 1000),
-  owner: text("Who acts", 120),
-  dueOn: optional(isoDate("Due date")),
+  action: words("Say what should happen.", 1000),
+  owner: words("Choose who acts.", 120),
+  dueOn: optional(isoDate("Choose a date.")),
 });
-export const manualAlertInput = z.object({ title: text("Risk", 120), detail: text("Detail", 1000), severity: z.enum(["watch", "high", "critical"]) });
+export const manualAlertInput = z.object({ title: words("Name the risk.", 120), detail: words("Say what you know about it.", 1000), severity: z.enum(["watch", "high", "critical"]) });

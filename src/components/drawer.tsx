@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { useAddress } from "./address";
 import { Icon, type IconName } from "./icons";
 
 const Close = createContext<(() => void) | null>(null);
@@ -12,7 +13,12 @@ export function Drawer({ open, onClose, title, intro, children }: { open: boolea
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // With a keyboard, start at the first field. On a touch screen that would cover the panel with keys.
+      const field = matchMedia("(pointer: fine)").matches && d.querySelector<HTMLElement>("input:not([type=hidden], [type=checkbox]), select, textarea");
+      (field || d.querySelector<HTMLElement>("h2"))?.focus();
+    }
     if (!open && d.open) d.close();
     if (open) return;
     // Emptied after it has slid away, so it opens fresh next time.
@@ -25,7 +31,7 @@ export function Drawer({ open, onClose, title, intro, children }: { open: boolea
         <div className="p-5 pb-8 sm:p-7">
           <div className="mb-5 flex items-start justify-between gap-4">
             <div>
-              <h2 id={id} className="text-xl tracking-[-0.018em]">{title}</h2>
+              <h2 id={id} tabIndex={-1} className="text-xl tracking-[-0.018em] outline-none">{title}</h2>
               {intro && <div className="mt-1.5 text-soft">{intro}</div>}
             </div>
             <button type="button" className="-mt-1.5 -mr-2 grid size-11 shrink-0 place-items-center rounded-xl text-soft hover:bg-canvas hover:text-ink" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
@@ -37,21 +43,30 @@ export function Drawer({ open, onClose, title, intro, children }: { open: boolea
   );
 }
 
-/** A button that opens a side panel. Links can open it too, by adding `do=` to the address. */
-export function DrawerButton({ label, icon, look = "", title, intro, startOpen = false, children }: { label: string; icon?: IconName; /** Extra button classes: "second", "small", "risky". */ look?: string; title?: string; intro?: React.ReactNode; startOpen?: boolean; children: React.ReactNode }) {
-  const [open, setOpen] = useState(startOpen), [asked, setAsked] = useState(startOpen);
-  if (asked !== startOpen) { setAsked(startOpen); if (startOpen) setOpen(true); }
-  const close = useCallback(() => setOpen(false), []);
-  useEffect(() => {
-    if (!startOpen) return;
-    const url = new URL(window.location.href);
-    for (const p of ["do", "alert", "commodity"]) url.searchParams.delete(p);
-    window.history.replaceState(null, "", url);
-  }, [startOpen]);
+type DrawerButtonProps = {
+  label: string;
+  icon?: IconName;
+  /** Extra button classes: "second", "small", "risky". */
+  look?: string;
+  title?: string;
+  intro?: React.ReactNode;
+  /** Lets a link open this panel, when the address asks for it with `do=` (and `alert=`). */
+  opensOn?: { do: string; alert?: string };
+  children: React.ReactNode;
+};
+/** A button that opens a side panel. */
+export function DrawerButton({ label, icon, look = "", title, intro, opensOn, children }: DrawerButtonProps) {
+  const [address, change] = useAddress(), [clicked, setClicked] = useState(false);
+  const asked = !!opensOn && address.get("do") === opensOn.do && (!opensOn.alert || address.get("alert") === opensOn.alert);
+  const close = useCallback(() => {
+    setClicked(false);
+    // Taken out of the address, so the same link can open the panel again.
+    if (asked) change((p) => { for (const name of ["do", "alert", "commodity"]) p.delete(name); });
+  }, [asked, change]);
   return (
     <>
-      <button type="button" className={`btn ${look}`} onClick={() => setOpen(true)}>{icon && <Icon name={icon} size={18} />}{label}</button>
-      <Drawer open={open} onClose={close} title={title ?? label} intro={intro}>{children}</Drawer>
+      <button type="button" className={`btn ${look}`} onClick={() => setClicked(true)}>{icon && <Icon name={icon} size={18} />}{label}</button>
+      <Drawer open={clicked || asked} onClose={close} title={title ?? label} intro={intro}>{children}</Drawer>
     </>
   );
 }

@@ -17,12 +17,13 @@ type Props = {
   limit: number;
   milestones: { id: string; title: string; done: boolean }[];
   report?: { id: string; title: string; visitedOn: string; location: string; findings: string; tonnesToDate: number | null; tonnesDueByVisit: number | null; milestoneIds: string[] };
-  /** Files already attached. */
+  /** How many files are attached already, and what shows them. */
+  attached?: number;
   children?: React.ReactNode;
 };
 
 /** Writes or edits a draft, and shows what publishing it would do before anyone publishes. */
-export function ReportForm({ transactionId, readers, expected, limit, milestones, report: r, children }: Props) {
+export function ReportForm({ transactionId, readers, expected, limit, milestones, report: r, attached = 0, children }: Props) {
   const form = useRef<HTMLFormElement>(null), { state, send, pending } = useSend(saveDraft, { form });
   const [count, setCount] = useState(r?.tonnesToDate?.toString() ?? ""), [due, setDue] = useState((r?.tonnesDueByVisit ?? expected).toString());
   const c = typedNumber(count), d = typedNumber(due), ready = c >= 0 && d > 0;
@@ -64,7 +65,7 @@ export function ReportForm({ transactionId, readers, expected, limit, milestones
               </div>
             </Card>
           </form>
-          <Card title="Evidence" note="At least one file is needed before the report can be verified."><div className="grid gap-5">{children}<FilePicker form="report" /></div></Card>
+          <Card title="Evidence" note="At least one file is needed before the report can be verified."><div className="grid gap-5">{children}{/* A new picker after each upload, so nothing is sent twice. */}<FilePicker key={attached} form="report" /></div></Card>
         </div>
         <Card title="What publishing will show" className="xl:sticky xl:top-6">
           <Stack goods={goods} still small />

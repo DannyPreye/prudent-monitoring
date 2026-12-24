@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 
@@ -32,12 +33,13 @@ export function Toaster() {
 
 /** For messages carried over from the page before. Shows once, then tidies the address. */
 export function ToastOnLoad({ message, param }: { message: string; param: string }) {
+  const asked = useSearchParams().get(param);
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has(param)) return;
+    if (!asked || !url.searchParams.has(param)) return;
     url.searchParams.delete(param);
     window.history.replaceState(null, "", url);
     toast(message);
-  }, [message, param]);
+  }, [asked, message, param]);
   return null;
 }

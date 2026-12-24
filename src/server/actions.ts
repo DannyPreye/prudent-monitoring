@@ -19,15 +19,17 @@ import * as svc from "./services";
 export type FormState = { error?: string; fields?: Record<string, string>; done?: string; n?: number; /** A one-time link, shown once. */ link?: string; /** Something just created, so a form can select it. */ made?: { id: string; name: string } };
 type Outcome = Pick<FormState, "done" | "link" | "made"> & { to?: string };
 
+/** Each problem goes beside its own field, and one line says how many there are. */
+function marked(e: ZodError): FormState {
+  const fields = Object.fromEntries(e.issues.map((i) => [i.path.join("."), i.message]).reverse()), n = Object.keys(fields).length;
+  return { error: `Check the ${n === 1 ? "answer" : `${n} answers`} marked in red.`, fields, n: Date.now() };
+}
 /** Signs in, runs, and turns expected failures into words. Unexpected ones are logged, not shown. */
 async function act(run: (db: Db, v: Viewer) => Promise<Outcome>): Promise<FormState> {
   const v = await requireViewer();
   let out: Outcome;
   try { out = await run(getDb(), v); } catch (e) {
-    if (e instanceof ZodError) {
-      const fields = Object.fromEntries(e.issues.map((i) => [i.path.join("."), i.message]).reverse());
-      return { error: e.issues[0].message, fields, n: Date.now() };
-    }
+    if (e instanceof ZodError) return marked(e);
     if (e instanceof Refused || e instanceof NotAllowed) return { error: e.message, n: Date.now() };
     console.error(e);
     return { error: "That did not save. Nothing was changed. Please try again.", n: Date.now() };
@@ -42,7 +44,7 @@ const s = (f: FormData, k: string) => String(f.get(k) ?? "");
 const address = (h: Headers) => h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
 /** Turns expected failures on the pages outside the dashboard into words. */
 function explain(e: unknown): FormState {
-  if (e instanceof ZodError) return { error: e.issues[0].message, fields: Object.fromEntries(e.issues.map((i) => [i.path.join("."), i.message]).reverse()), n: Date.now() };
+  if (e instanceof ZodError) return marked(e);
   if (e instanceof Refused) return { error: e.message, n: Date.now() };
   console.error(e); return { error: "That did not save. Please try again.", n: Date.now() };
 }

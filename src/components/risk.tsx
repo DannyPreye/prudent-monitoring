@@ -30,7 +30,7 @@ export function Advice({ r, closed }: { r: Rec; closed?: boolean }) {
 }
 
 /** One risk: what happened, how bad it is, and what to do about it. */
-export function RiskItem({ a, staff, parties = [], linked, ask }: { a: Alert; staff: boolean; /** Who can be asked to act. */ parties?: string[]; /** Names the transaction, for lists that mix several. */ linked?: boolean; /** Opens the recommendation form straight away. */ ask?: boolean }) {
+export function RiskItem({ a, staff, parties = [], linked }: { a: Alert; staff: boolean; /** Who can be asked to act. */ parties?: string[]; /** Names the transaction, for lists that mix several. */ linked?: boolean }) {
   const closed = a.status === "resolved";
   return (
     <article className="px-5 py-5 sm:px-6">
@@ -48,7 +48,7 @@ export function RiskItem({ a, staff, parties = [], linked, ask }: { a: Alert; st
           {!closed && !a.recommendations.length && !staff && <p className="meta mt-3 flex items-center gap-2"><Icon name="clock" size={16} />Prudent is preparing a recommendation.</p>}
           {staff && !closed && (
             <div className="mt-4 flex flex-wrap gap-2.5">
-              <DrawerButton label={a.recommendations.length ? "Add a recommendation" : "Recommend an action"} icon="advice" look={a.recommendations.length ? "second small" : "small"} title="Recommend an action" intro={<>For “{a.title}”. Both parties see it as soon as you share it.</>} startOpen={ask}>
+              <DrawerButton label={a.recommendations.length ? "Add a recommendation" : "Recommend an action"} icon="advice" look={a.recommendations.length ? "second small" : "small"} title="Recommend an action" intro={<>For “{a.title}”. Both parties see it as soon as you share it.</>} opensOn={{ do: "recommend", alert: a.id }}>
                 <RecommendForm alertId={a.id} parties={parties} />
               </DrawerButton>
               <DrawerButton label="Close alert" look="second small" title="Close this alert?" intro={<>“{a.title}” leaves the list of open risks. It stays in the history, and it comes back by itself if things get worse.</>}>

@@ -1,18 +1,16 @@
 "use client";
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, useContext, useRef } from "react";
+import { useAddress } from "./address";
 
 export type Tab = { id: string; label: string; count?: number; hot?: boolean };
 const Go = createContext<(id: string) => void>(() => {});
 
 /** Sections of one record. Switching is instant, and the address always leads back to the same section. */
-export function Tabs({ tabs, initial, children }: { tabs: Tab[]; initial: string; children: React.ReactNode[] }) {
-  const [on, setOn] = useState(initial), [asked, setAsked] = useState(initial), bar = useRef<HTMLDivElement>(null);
-  if (asked !== initial) { setAsked(initial); setOn(initial); }
+export function Tabs({ tabs, children }: { tabs: Tab[]; children: React.ReactNode[] }) {
+  const [address, change] = useAddress(), bar = useRef<HTMLDivElement>(null);
+  const on = tabs.find((t) => t.id === address.get("tab"))?.id ?? tabs[0].id;
   const go = (id: string) => {
-    setOn(id);
-    const url = new URL(window.location.href);
-    if (id === tabs[0].id) url.searchParams.delete("tab"); else url.searchParams.set("tab", id);
-    window.history.replaceState(null, "", url);
+    change((p) => { if (id === tabs[0].id) p.delete("tab"); else p.set("tab", id); });
     const top = bar.current?.getBoundingClientRect().top ?? 0;
     if (top < 0) bar.current?.scrollIntoView();
     document.getElementById(`tab-${id}`)?.scrollIntoView({ block: "nearest", inline: "center" });

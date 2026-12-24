@@ -6,7 +6,7 @@ import { Drawer } from "./drawer";
 import { Emblem } from "./emblem";
 import { Icon, type IconName } from "./icons";
 
-export type MenuLink = { href: string; label: string; icon: IconName; count?: number; hot?: boolean };
+export type MenuLink = { href: string; label: string; icon: IconName; count?: number; hot?: boolean; /** Left out of the phone bar, which has room for five. */ sideOnly?: boolean };
 export type MenuRecord = { href: string; label: string; sub: string; slug: string; alert: boolean };
 export type MenuGroup = { label?: string; links: MenuLink[] };
 
@@ -46,7 +46,7 @@ export function Menu({ groups, records, recordsLabel }: { groups: MenuGroup[]; r
             <Link key={r.href} href={r.href} className="rail-link" aria-current={current === r.href ? "page" : undefined}>
               <Emblem slug={r.slug} size={30} />
               <span className="min-w-0 flex-1 leading-tight">
-                <span className="block truncate">{r.label}</span>
+                <span className="line-clamp-2">{r.label}</span>
                 <span className="block truncate text-[0.8125rem] font-[450] text-rail-faint">{r.sub}</span>
               </span>
               <Loading />
@@ -61,7 +61,7 @@ export function Menu({ groups, records, recordsLabel }: { groups: MenuGroup[]; r
 
 /** The same places at the bottom of a phone, within reach of a thumb. */
 export function TabBar({ groups }: { groups: MenuGroup[] }) {
-  const all = groups.flatMap((g) => g.links), [open, setOpen] = useState(false), current = useCurrent(all.map((l) => l.href));
+  const all = groups.flatMap((g) => g.links.filter((l) => !l.sideOnly)), [open, setOpen] = useState(false), current = useCurrent(all.map((l) => l.href));
   const shown = all.length > 5 ? all.slice(0, 4) : all, rest = all.slice(shown.length);
   return (
     <>

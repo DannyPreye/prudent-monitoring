@@ -21,7 +21,7 @@ export const newPassword = z.object({
   again: z.string(),
 }).refine((v) => v.password === v.again, { path: ["again"], message: "The two passwords do not match." });
 const inviteInput = z.object({
-  name: z.string().trim().min(1, "Name is required.").max(120),
+  name: z.string().trim().min(1, "Enter their name.").max(120, "Use 120 characters or fewer."),
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email.")),
   /** Prudent sees everything, so it has to be chosen by name and is never the fallback. */
   orgId: z.string("Choose where they belong.").refine((v) => v === "prudent" || z.uuid().safeParse(v).success, "Choose where they belong.").transform((v) => (v === "prudent" ? null : v)),
@@ -185,7 +185,7 @@ export async function listPeople(db: Db, v: Viewer) {
   const [users, invites, history] = await Promise.all([
     db.select({ id: s.user.id, name: s.user.name, email: s.user.email, role: s.user.role, orgId: s.user.orgId, isAdmin: s.user.isAdmin, disabledAt: s.user.disabledAt }).from(s.user).orderBy(asc(s.user.name)),
     db.select({ id: s.accessLinks.id, name: s.accessLinks.name, email: s.accessLinks.email, orgId: s.accessLinks.orgId, expiresAt: s.accessLinks.expiresAt }).from(s.accessLinks).where(and(eq(s.accessLinks.purpose, "join"), isNull(s.accessLinks.usedAt), gt(s.accessLinks.expiresAt, new Date()))).orderBy(asc(s.accessLinks.name)),
-    db.select({ id: s.auditLog.id, summary: s.auditLog.summary, at: s.auditLog.createdAt, by: s.user.name }).from(s.auditLog).leftJoin(s.user, eq(s.user.id, s.auditLog.actorId)).where(like(s.auditLog.action, "account.%")).orderBy(desc(s.auditLog.createdAt)).limit(12),
+    db.select({ id: s.auditLog.id, summary: s.auditLog.summary, at: s.auditLog.createdAt, by: s.user.name }).from(s.auditLog).leftJoin(s.user, eq(s.user.id, s.auditLog.actorId)).where(like(s.auditLog.action, "account.%")).orderBy(desc(s.auditLog.seq)).limit(12),
   ]);
   return { users: users.map((u) => ({ ...u, demo: isLockedDemo(u.email) })), invites, history };
 }

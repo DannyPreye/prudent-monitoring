@@ -65,12 +65,12 @@
 }
 
 :root {
-  --hatch: repeating-linear-gradient(-45deg, var(--color-risk) 0 2px, var(--color-risk-wash) 2px 6px);
   --sack-in: var(--color-green);
   --sack-seam: rgb(255 255 255 / 0.38);
   --sack-due: var(--color-track);
   --sack-gap: var(--color-risk-wash);
   --sack-gap-line: var(--color-risk);
+  --hatch: repeating-linear-gradient(-45deg, var(--sack-gap-line) 0 2px, var(--sack-gap) 2px 6px);
 }
 .on-dark {
   --sack-in: var(--color-mint);
@@ -78,6 +78,7 @@
   --sack-due: rgb(255 255 255 / 0.14);
   --sack-gap: transparent;
   --sack-gap-line: var(--color-coral);
+  --hatch: repeating-linear-gradient(-45deg, var(--sack-gap-line) 0 2px, var(--sack-gap) 2px 6px);
 }
 
 @layer base {

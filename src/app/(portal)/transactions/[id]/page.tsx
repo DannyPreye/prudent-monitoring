@@ -21,7 +21,7 @@ import { ReportsTab } from "./_tabs/reports";
 import { RisksTab } from "./_tabs/risks";
 
 export const metadata = { title: "Transaction" };
-type Asked = { tab?: string; do?: string; alert?: string; published?: string; opened?: string; changed?: string };
+type Asked = { published?: string; opened?: string; changed?: string };
 
 export default async function TransactionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Asked> }) {
   const v = await requireViewer(), staff = v.role === "prudent", asked = await searchParams;
@@ -52,16 +52,16 @@ export default async function TransactionPage({ params, searchParams }: { params
         sub={<span className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><span>{t.owner.name}, {t.commodity.name.toLowerCase()}, {t.ref}</span><HealthChip is={health(t)} /></span>}
         actions={staff && (
           <>
-            {owing.length > 0 && <DrawerButton label="Record a repayment" icon="money" look="second" startOpen={asked.do === "repayment"}><RepaymentForm investors={owing.map(({ id, name, outstanding }) => ({ id, name, outstanding }))} /></DrawerButton>}
+            {owing.length > 0 && <DrawerButton label="Record a repayment" icon="money" look="second" opensOn={{ do: "repayment" }}><RepaymentForm investors={owing.map(({ id, name, outstanding }) => ({ id, name, outstanding }))} /></DrawerButton>}
             <LinkButton href={`/transactions/${t.id}/reports/new`} icon="edit">Write a report</LinkButton>
           </>
         )}
       />
       {staff && <NextStep t={t} />}
-      <Tabs tabs={tabs} initial={tabs.some((x) => x.id === asked.tab) ? asked.tab! : "overview"}>
+      <Tabs tabs={tabs}>
         <OverviewTab key="overview" t={t} viewer={v} />
         <ReportsTab key="reports" t={t} staff={staff} />
-        <RisksTab key="risks" t={t} staff={staff} asked={asked.do === "recommend" ? asked.alert : undefined} />
+        <RisksTab key="risks" t={t} staff={staff} />
         <MoneyTab key="money" t={t} viewer={v} newInvestors={newInvestors} />
         <PricesTab key="prices" t={t} staff={staff} />
         <AgreementTab key="agreement" t={t} viewer={v} />

@@ -4,9 +4,9 @@ import { ReportLine } from "@/components/report-row";
 import { countNote, Stack, StackKey } from "@/components/stack";
 import { TabLink } from "@/components/tabs";
 import { Timeline } from "@/components/timeline";
-import { Card, Empty, Notice } from "@/components/ui";
+import { Card, Empty, Facts, Notice } from "@/components/ui";
 import { shortfallPct } from "@/lib/calc";
-import { day, naira, plural, tonnesText } from "@/lib/format";
+import { day, inDays, naira, plural, tonnesText } from "@/lib/format";
 import type { Viewer } from "@/server/access";
 import type { TransactionDetail } from "@/server/queries";
 import { asLine } from "./reports";
@@ -16,7 +16,7 @@ const seeAll = (to: string, label: string) => <TabLink to={to} className="link i
 
 export function OverviewTab({ t, viewer }: { t: TransactionDetail; viewer: Viewer }) {
   const latest = t.reports.find((r) => r.status === "published"), open = t.allAlerts.filter((a) => a.status !== "resolved");
-  const short = t.verifiedTonnes == null ? 0 : shortfallPct(t.dueTonnes, t.verifiedTonnes), bad = short > t.shortfallThresholdPct, client = viewer.role !== "prudent", several = t.investors.length > 1;
+  const short = t.verifiedTonnes == null ? 0 : shortfallPct(t.dueTonnes, t.verifiedTonnes), bad = short > t.shortfallThresholdPct, client = viewer.role !== "prudent", several = t.investors.length > 1, paid = t.repayments[0];
   return (
     <>
       {client && open.map((a) => (
@@ -34,7 +34,11 @@ export function OverviewTab({ t, viewer }: { t: TransactionDetail; viewer: Viewe
         <Card title={viewer.role === "investee" ? "What you owe" : "Money"} action={seeAll("money", "Details")}>
           <p><span className="figure text-[2.25rem]">{naira(t.outstanding)}</span> <span className="text-soft">{viewer.role === "investee" ? "left to repay" : "outstanding"}</span></p>
           <div className="mt-6"><MoneyMeter t={t} /></div>
-          {several && <p className="meta mt-4">From {t.investors.map((i) => i.name).join(" and ")}</p>}
+          <Facts className="mt-5 border-t border-line pt-4 text-sm" items={[
+            several && ["From", t.investors.map((i) => i.name).join(" and ")],
+            ["Last repayment", paid ? `${naira(paid.amount)} on ${day(paid.paidOn)}` : "None yet"],
+            t.outstanding > 0 && ["Due back by", `${day(t.endsOn)}, ${inDays(t.endsOn)}`],
+          ]} />
         </Card>
       </div>
       <Card title="Timeline" note={`${day(t.startsOn)} to ${day(t.endsOn)}, ${plural(t.milestones.filter((m) => m.done).length, "milestone")} of ${t.milestones.length} confirmed`} className="mt-5"><Timeline startsOn={t.startsOn} endsOn={t.endsOn} milestones={t.milestones} /></Card>

@@ -64,7 +64,7 @@ export function StackKey({ goods }: { goods: Goods }) {
   return (
     <ul className="meta flex flex-wrap gap-x-5 gap-y-1.5">
       <li className="flex items-center gap-2">{swatch({ background: "var(--sack-in)" })}Counted</li>
-      {missing > 0 && <li className="flex items-center gap-2">{swatch({ background: "var(--hatch)", boxShadow: "inset 0 0 0 1px var(--color-risk)" })}Missing</li>}
+      {missing > 0 && <li className="flex items-center gap-2">{swatch({ background: "var(--hatch)", boxShadow: "inset 0 0 0 1px var(--sack-gap-line)" })}Missing</li>}
       {full + missing < total && <li className="flex items-center gap-2">{swatch({ background: "var(--sack-due)" })}Still to come</li>}
       <li>One sack is {size === 1 ? "1 tonne" : `${size} tonnes`}</li>
     </ul>

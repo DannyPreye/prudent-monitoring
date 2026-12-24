@@ -14,13 +14,19 @@ export const Problems = createContext<Record<string, string>>({});
 
 /** Sends a form without losing what was typed, then says what happened. */
 export function useSend(action: Action, { form, reset, inline, onDone }: { form: React.RefObject<HTMLFormElement | null>; reset?: boolean; inline?: boolean; onDone?: (s: FormState) => void }) {
-  const [state, run, pending] = useActionState(action, {}), from = useRef<Element | null>(null), close = useDrawer(), handled = useRef<number | undefined>(undefined);
+  const [state, run, pending] = useActionState(async (before: FormState, data: FormData) => {
+    const now = await action(before, data);
+    // Said here and not after drawing, because saving can take this form off the page.
+    if (now.done && !inline && !now.link) toast(now.done);
+    return now;
+  }, {});
+  const from = useRef<Element | null>(null), close = useDrawer(), handled = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!state.n || handled.current === state.n) return;
     handled.current = state.n;
     if (state.done) {
       if (reset) form.current?.reset();
-      if (!inline && !state.link) { toast(state.done); close?.(); }
+      if (!inline && !state.link) close?.();
       onDone?.(state);
       return;
     }

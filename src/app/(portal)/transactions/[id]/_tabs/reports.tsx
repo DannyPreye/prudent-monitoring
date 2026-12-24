@@ -3,7 +3,7 @@ import { Card, Empty, LinkButton } from "@/components/ui";
 import type { TransactionDetail } from "@/server/queries";
 
 export const asLine = (t: TransactionDetail, r: TransactionDetail["reports"][number]) => ({
-  id: r.id, title: r.title, status: r.status, version: r.version, visitedOn: r.visitedOn, location: r.location, tonnes: r.tonnesToDate, due: r.tonnesDueByVisit, expected: t.expectedTonnes, files: r.evidence.length, transactionId: t.id,
+  id: r.id, title: r.title, status: r.status, version: r.version, visitedOn: r.visitedOn, location: r.location, tonnes: r.tonnesToDate, due: r.tonnesDueByVisit, expected: t.expectedTonnes, limit: t.shortfallThresholdPct, files: r.evidence.length, transactionId: t.id,
 });
 
 export function ReportsTab({ t, staff }: { t: TransactionDetail; staff: boolean }) {

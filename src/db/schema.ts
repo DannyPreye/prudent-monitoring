@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, customType, date, index, integer, jsonb, numeric, pgEnum, pgTable,
+  bigint, bigserial, boolean, customType, date, index, integer, jsonb, numeric, pgEnum, pgTable,
   primaryKey, text, timestamp, uniqueIndex, uuid, check, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
@@ -292,4 +292,6 @@ export const auditLog = pgTable("audit_log", {
   internal: boolean("internal").notNull().default(false),
   data: jsonb("data"),
   createdAt: at("created_at").notNull().defaultNow(),
-}, (t) => [index("audit_tx").on(t.transactionId, t.createdAt)]);
+  /** The order things happened in. Entries saved together share the same time. */
+  seq: bigserial("seq", { mode: "number" }).notNull(),
+}, (t) => [index("audit_tx").on(t.transactionId, t.seq)]);

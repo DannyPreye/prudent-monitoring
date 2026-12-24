@@ -4,7 +4,7 @@ import type { ActivityRow } from "@/server/read";
 import { Icon, type IconName } from "./icons";
 
 const LOOK: [start: string, icon: IconName, tone: string][] = [
-  ["report.published", "report", "bg-wash text-green"], ["report.amended", "report", "bg-wash text-green"], ["report", "edit", "bg-canvas text-soft"],
+  ["report.published", "report", "bg-wash text-green"], ["report.amended", "report", "bg-wash text-green"], ["report.verified", "shield", "bg-canvas text-soft"], ["report", "edit", "bg-canvas text-soft"],
   ["repayment", "money", "bg-wash text-green"], ["alert.raised", "alert", "bg-risk-wash text-risk"], ["alert.reopened", "alert", "bg-risk-wash text-risk"], ["alert", "check", "bg-wash text-green"],
   ["recommendation", "advice", "bg-amber-wash text-amber"], ["investor", "users", "bg-canvas text-soft"], ["access", "lock", "bg-canvas text-soft"], ["agreement", "edit", "bg-canvas text-soft"],
   ["transaction", "box", "bg-canvas text-soft"], ["price", "chart", "bg-canvas text-soft"], ["commodity", "box", "bg-canvas text-soft"], ["evidence", "file", "bg-canvas text-soft"], ["profile", "building", "bg-canvas text-soft"], ["account", "users", "bg-canvas text-soft"],

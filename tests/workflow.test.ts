@@ -34,6 +34,17 @@ describe("who can see what", () => {
     expect(await getEvidenceFile(w.db, w.a, file)).not.toBeNull(); expect(await getEvidenceFile(w.db, w.b, file)).toBeNull();
     expect((await listMarkets(w.db, w.b)).map((m) => m.commodity.slug)).toEqual(["lithium"]);
   });
+  it("shows a client with no transactions yet every price Prudent follows", async () => {
+    const [newcomer] = await w.db.insert(s.organisations).values({ name: "Newcomer Capital", kind: "investor", sector: "Finance", location: "Lagos", checkedAt: new Date() }).returning();
+    expect((await listMarkets(w.db, { ...w.b, orgId: newcomer.id })).map((m) => m.commodity.slug)).toEqual(["lithium", "sesame", "soybeans"]);
+  });
+  it("lists history newest first, even for entries saved in the same moment, and never lets it be edited", async () => {
+    const t = await find(w, w.desk, "Alpha Commodities"), actions = (await getTransaction(w.db, w.desk, t.id))!.history.map((h) => h.action);
+    expect(actions).toEqual(["repayment.recorded", "alert.raised", "report.published", "report.verified", "report.drafted", "transaction.created"]);
+    expect((await listActivity(w.db, w.alpha)).map((h) => h.action)).toEqual(["repayment.recorded", "alert.raised", "report.published", "transaction.created"]);
+    const why = async (job: Promise<unknown>) => { try { await job; return "allowed"; } catch (e) { return `${(e as Error).message} ${((e as Error).cause as Error | undefined)?.message}`; } };
+    expect(await why(w.db.update(s.auditLog).set({ summary: "Nothing happened" }))).toContain("never changed or removed"); expect(await why(w.db.delete(s.auditLog))).toContain("never changed or removed");
+  });
   it("hides drafts, their files and internal history from clients", async () => {
     const id = (await find(w, w.a, "Horizon Trading")).id, staff = (await getTransaction(w.db, w.desk, id))!;
     for (const v of [w.a, w.horizon]) { const t = (await getTransaction(w.db, v, id))!; expect(t.reports).toHaveLength(0); expect(t.verifiedTonnes).toBeNull(); expect(t.history.some((h) => h.internal)).toBe(false); expect(await getEvidenceFile(w.db, v, staff.reports[0].evidence[0].id)).toBeNull(); }

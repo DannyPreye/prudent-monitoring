@@ -1,11 +1,11 @@
 import { eq, sql } from "drizzle-orm";
-import { z } from "zod";
+import { ZodError } from "zod";
 import type { Db } from "@/db";
 import { auditLog, commodities, feedRuns, fxRates, pricePoints } from "@/db/schema";
 import { toPerTonne } from "@/lib/calc";
 import { assertPrudent, Refused, type Viewer } from "@/server/access";
 import { assessAll } from "@/server/services";
-import { today } from "@/lib/format";
+import { priceInput } from "@/lib/inputs";
 import { feeds, fetchFx, type Quote } from "./feeds";
 
 async function store(db: Db, quotes: Quote[]) {
@@ -35,7 +35,7 @@ export async function refreshMarket(db: Db) {
       await note(f.source, n > 0, n ? "Working" : "Answered, but had no price we use");
     } catch (e) {
       console.error(`[prices] ${f.source}`, e);
-      await note(f.source, false, e instanceof z.ZodError ? "Answered in an unexpected format" : e instanceof Error && e.message.startsWith("Answered") ? e.message : "Could not be reached");
+      await note(f.source, false, e instanceof ZodError ? "Answered in an unexpected format" : e instanceof Error && e.message.startsWith("Answered") ? e.message : "Could not be reached");
     }
   }
   try {
@@ -46,15 +46,9 @@ export async function refreshMarket(db: Db) {
   await assessAll(db);
 }
 
-const manualInput = z.object({
-  commodityId: z.uuid(), price: z.coerce.number({ error: "Price must be a number." }).positive("Price must be more than zero."),
-  currency: z.enum(["NGN", "USD"]), unit: z.enum(["kg", "tonne"]),
-  source: z.string().trim().min(1, "Name the source.").max(80), sourceUrl: z.url({ protocol: /^https?$/, error: "Paste the full link to the source." }),
-  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Add the date of the price.").refine((d) => d <= today(), "The price date is in the future."),
-});
 export async function recordPrice(db: Db, v: Viewer, raw: unknown) {
   assertPrudent(v);
-  const i = manualInput.parse(raw);
+  const i = priceInput.parse(raw);
   const [c] = await db.select().from(commodities).where(eq(commodities.id, i.commodityId));
   if (!c) throw new Refused("Choose a commodity.");
   const row = { commodityId: c.id, source: i.source, sourceUrl: i.sourceUrl, method: "manual" as const, price: i.price, currency: i.currency, unit: i.unit, perTonne: toPerTonne(i.price, i.unit, c.slug), perTonneCurrency: i.currency, asOf: new Date(i.asOf) };

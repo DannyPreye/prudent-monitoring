@@ -69,7 +69,7 @@ export async function getTransaction(db: Db, viewer: Viewer, id: string) {
     base.investors.length ? db.select().from(s.repayments).where(inArray(s.repayments.mandateId, base.investors.map((i) => i.id))).orderBy(desc(s.repayments.paidOn)) : [],
     db.select().from(s.alerts).where(eq(s.alerts.transactionId, id)).orderBy(asc(s.alerts.status), desc(s.alerts.raisedAt)),
     db.select({ r: s.recommendations }).from(s.recommendations).innerJoin(s.alerts, eq(s.alerts.id, s.recommendations.alertId)).where(eq(s.alerts.transactionId, id)).orderBy(asc(s.recommendations.createdAt)),
-    db.select().from(s.auditLog).where(and(eq(s.auditLog.transactionId, id), readableHistory(viewer))).orderBy(desc(s.auditLog.createdAt)).limit(200),
+    db.select().from(s.auditLog).where(and(eq(s.auditLog.transactionId, id), readableHistory(viewer))).orderBy(desc(s.auditLog.seq)).limit(200),
   ]);
   const name = new Map(people.map((p) => [p.id, p.name]));
   const who = (id: string | null) => (id ? name.get(id) ?? "Prudent" : null);
@@ -128,7 +128,7 @@ export async function listReports(db: Db, viewer: Viewer) {
   const files = db.select({ reportId: s.evidence.reportId, n: count().as("n") }).from(s.evidence).groupBy(s.evidence.reportId).as("files");
   return db.select({
     id: s.reports.id, title: s.reports.title, status: s.reports.status, version: s.reports.version, visitedOn: s.reports.visitedOn, location: s.reports.location, findings: s.reports.findings,
-    tonnes: s.reports.tonnesToDate, due: s.reports.tonnesDueByVisit, expected: s.transactions.expectedTonnes, publishedAt: s.reports.publishedAt, files: sql<number>`coalesce(${files.n}, 0)`.mapWith(Number), ...aboutTransaction,
+    tonnes: s.reports.tonnesToDate, due: s.reports.tonnesDueByVisit, expected: s.transactions.expectedTonnes, limit: s.transactions.shortfallThresholdPct, publishedAt: s.reports.publishedAt, files: sql<number>`coalesce(${files.n}, 0)`.mapWith(Number), ...aboutTransaction,
   }).from(s.reports)
     .innerJoin(s.transactions, eq(s.transactions.id, s.reports.transactionId))
     .innerJoin(s.organisations, eq(s.organisations.id, s.transactions.ownerId))
@@ -157,7 +157,7 @@ export async function listActivity(db: Db, viewer: Viewer, limit = 100) {
   const mine = viewer.role === "prudent" ? undefined : and(isNotNull(s.auditLog.transactionId), visibleTo(viewer, db));
   return db.select({ id: s.auditLog.id, action: s.auditLog.action, summary: s.auditLog.summary, internal: s.auditLog.internal, createdAt: s.auditLog.createdAt, actor: s.user.name, transactionId: s.transactions.id, transaction: s.transactions.title })
     .from(s.auditLog).leftJoin(s.transactions, eq(s.transactions.id, s.auditLog.transactionId)).leftJoin(s.user, eq(s.user.id, s.auditLog.actorId))
-    .where(and(mine, readableHistory(viewer))).orderBy(desc(s.auditLog.createdAt)).limit(limit);
+    .where(and(mine, readableHistory(viewer))).orderBy(desc(s.auditLog.seq)).limit(limit);
 }
 export type ActivityRow = Awaited<ReturnType<typeof listActivity>>[number];
 

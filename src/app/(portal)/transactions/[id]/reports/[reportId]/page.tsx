@@ -57,7 +57,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
       {r.amendmentReason && <Notice tone="plain" icon="edit" title={`Why there is a version ${r.version}`}>{r.amendmentReason}</Notice>}
 
       {staff && r.status === "draft" ? (
-        <ReportForm key={r.id} transactionId={t.id} readers={readers} expected={t.expectedTonnes} limit={t.shortfallThresholdPct} milestones={t.milestones.map((m) => ({ id: m.id, title: m.title, done: m.done }))}
+        <ReportForm key={r.id} attached={r.evidence.length} transactionId={t.id} readers={readers} expected={t.expectedTonnes} limit={t.shortfallThresholdPct} milestones={t.milestones.map((m) => ({ id: m.id, title: m.title, done: m.done }))}
           report={{ id: r.id, title: r.title, visitedOn: r.visitedOn, location: r.location, findings: r.findings, tonnesToDate: r.tonnesToDate, tonnesDueByVisit: r.tonnesDueByVisit, milestoneIds: r.milestones.map((m) => m.id) }}>
           {r.evidence.length > 0 && <EvidenceTiles files={r.evidence} removable />}
         </ReportForm>

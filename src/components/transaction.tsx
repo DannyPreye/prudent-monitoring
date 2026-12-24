@@ -15,7 +15,7 @@ export function TransactionRow({ t, staff }: { t: T; staff?: boolean }) {
   return (
     <article className="opens @container px-5 py-4.5 sm:px-6">
       <div className="grid gap-x-8 gap-y-4 @xl:grid-cols-2 @4xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_148px] @4xl:items-center">
-        <div className="flex min-w-0 items-center gap-3.5 @xl:max-@4xl:col-span-2">
+        <div className="flex min-w-0 items-center gap-3.5 @xl:@max-4xl:col-span-2">
           <Emblem slug={t.commodity.slug} />
           <div className="min-w-0 flex-1">
             <h3><Link className="cover" href={`/transactions/${t.id}`}>{t.owner.name}</Link></h3>

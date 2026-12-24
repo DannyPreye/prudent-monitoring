@@ -6,7 +6,7 @@ import { Emblem } from "./emblem";
 import { Icon } from "./icons";
 import { ReportChip } from "./status";
 
-type R = Pick<Row, "id" | "title" | "status" | "version" | "visitedOn" | "location" | "tonnes" | "due" | "expected" | "files" | "transactionId"> & Partial<Pick<Row, "owner" | "slug">>;
+type R = Pick<Row, "id" | "title" | "status" | "version" | "visitedOn" | "location" | "tonnes" | "due" | "expected" | "limit" | "files" | "transactionId"> & Partial<Pick<Row, "owner" | "slug">>;
 
 /** A report in a list. Shows the commodity and business only where a list mixes several. */
 export function ReportLine({ r }: { r: R }) {
@@ -21,7 +21,7 @@ export function ReportLine({ r }: { r: R }) {
         </div>
         <p className="meta mt-0.5">{r.owner && `${r.owner}. `}Visited {day(r.visitedOn)}, {r.location}{r.version > 1 ? `. Version ${r.version}` : ""}</p>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          {r.tonnes != null && <span><b>{tonnesText(r.tonnes)} counted</b>{short ? <span className="text-risk">, {pct(short)} short of {tonnesText(due)} due</span> : <span className="text-soft">, on plan</span>}</span>}
+          {r.tonnes != null && <span><b>{tonnesText(r.tonnes)} counted</b>{short ? <span className={short > r.limit ? "text-risk" : "text-soft"}>, {pct(short)} short of {tonnesText(due)} due</span> : <span className="text-soft">, on plan</span>}</span>}
           <span className="inline-flex items-center gap-1.5 text-soft"><Icon name="file" size={15} />{r.files ? plural(r.files, "file") : "No evidence yet"}</span>
         </p>
       </div>

@@ -14,7 +14,7 @@ export default async function Transactions() {
   const open = staff && <LinkButton href="/transactions/new" icon="plus">Open a transaction</LinkButton>;
   return (
     <>
-      <PageHead title="Transactions" sub={list.length ? `${plural(list.length, "transaction")}, with ${naira(out)} outstanding.` : undefined} actions={open} />
+      <PageHead title="Transactions" sub={list.length ? `${plural(list.length, "transaction")}, with ${naira(out)} outstanding.` : undefined} actions={open || (list.length > 0 && <LinkButton href="/activity" icon="history" second>See all activity</LinkButton>)} />
       <Card flush>
         {list.length ? (
           <FilterList

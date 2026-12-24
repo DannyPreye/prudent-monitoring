@@ -13,6 +13,7 @@ import { countWaiting, myTransactions } from "@/server/queries";
 const PORTAL = { prudent: "Management portal", investor: "Investor portal", investee: "Investee portal" };
 
 function placesFor(v: Viewer, waiting: Awaited<ReturnType<typeof countWaiting>>): MenuGroup[] {
+  const staff = v.role === "prudent", activity = { href: "/activity", label: "Activity", icon: "history" as const, sideOnly: !staff };
   const main: MenuGroup = {
     links: [
       { href: "/", label: "Home", icon: "home" },
@@ -20,9 +21,10 @@ function placesFor(v: Viewer, waiting: Awaited<ReturnType<typeof countWaiting>>)
       { href: "/reports", label: "Reports", icon: "report", count: waiting.reports },
       { href: "/risks", label: "Risks", icon: "alert", count: waiting.risks, hot: true },
       { href: "/market", label: "Prices", icon: "chart" },
+      ...(staff ? [] : [activity]),
     ],
   };
-  if (v.role !== "prudent") return [main];
+  if (!staff) return [main];
   return [
     main,
     {
@@ -30,7 +32,7 @@ function placesFor(v: Viewer, waiting: Awaited<ReturnType<typeof countWaiting>>)
       links: [
         { href: "/businesses", label: "Businesses", icon: "building", count: waiting.businesses },
         ...(v.isAdmin ? [{ href: "/team", label: "Prudent team", icon: "users" as const }] : []),
-        { href: "/activity", label: "Activity", icon: "history" },
+        activity,
       ],
     },
   ];
@@ -57,7 +59,7 @@ export default async function PortalLayout({ children }: { children: React.React
           <Link href="/account" className="rail-link min-w-0 flex-1 !px-2">
             <Initials name={v.name} size={34} />
             <span className="min-w-0 leading-tight">
-              <span className="block truncate text-white">{v.name}</span>
+              <span className="line-clamp-2 text-white">{v.name}</span>
               <span className="block text-[0.8125rem] font-[450] text-rail-faint">Your account</span>
             </span>
           </Link>
