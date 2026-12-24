@@ -103,7 +103,7 @@ function CommodityCard({ m, deals }: { m: Market; deals: TransactionSummary[] })
           ) : (
             <p className="meta mt-5">
               The chart starts once this source has given five prices. It has given{" "}
-              {m.series.length === 1 ? "one" : m.series.length} so far.
+              {["none", "one", "two", "three", "four"][m.series.length]} so far.
             </p>
           )}
           {deals.length > 0 && <Exposure m={m} deals={deals} />}

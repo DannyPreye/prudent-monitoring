@@ -1,6 +1,6 @@
 # Prudent Monitoring: technical document
 
-A short guide to what was built, why, and what is still missing. To try the app, start with [how to test it](how-to-test.md).
+A short guide to what was built, why, and what is still missing. The app is live at https://prudent-trade-monitoring.vercel.app. To try it, start with [how to test it](how-to-test.md).
 
 ## 1. Technology and architecture
 
@@ -12,7 +12,7 @@ A short guide to what was built, why, and what is still missing. To try the app,
 | Checks input | Zod, on the server, for every form. Opening a transaction runs the same rules in the browser too     |
 | Email        | React Email templates, sent through Resend                                                           |
 | Tests        | Vitest for rules and services, Playwright for full journeys in a real browser, axe for accessibility |
-| Hosting      | Built for Vercel, with a daily job that checks prices                                                |
+| Hosting      | Vercel, with a daily job that checks prices                                                          |
 
 It is one application, not several services. The brief is one team working on one set of records, so splitting it would add work without adding safety.
 

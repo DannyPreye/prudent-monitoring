@@ -43,11 +43,21 @@ export function margin(buy: number, sell: number) {
   return { perTonne: sell - buy, pct: sell ? round2(((sell - buy) / sell) * 100) : 0 };
 }
 
-/** How far a price moved over the last `days`, in percent. Null when there is no earlier price to compare. */
+/**
+ * How far a price moved over the last `days`, in percent. Null when there is no earlier price to compare.
+ * `since` is set while the source has given prices for less time than that, so nobody reads it as the whole period.
+ */
 export function change(series: { at: Date; value: number }[], days: number) {
   const last = series.at(-1);
-  const first = last && series.find((p) => p.at.getTime() >= last.at.getTime() - days * 86_400_000);
-  return !first || first === last ? null : round2(((last.value - first.value) / first.value) * 100);
+  if (!last) return null;
+  const start = last.at.getTime() - days * 86_400_000,
+    first = series.find((p) => p.at.getTime() >= start)!;
+  if (first === last) return null;
+  return {
+    pct: round2(((last.value - first.value) / first.value) * 100),
+    days,
+    since: series[0].at.getTime() > start ? first.at : null,
+  };
 }
 
 /** What the market means for goods already bought. Prices are kobo per tonne. */

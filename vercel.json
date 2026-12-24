@@ -1,9 +1,11 @@
 {
-  "crons": [
-    {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["cle1"],
+  "schedules": {
+    "daily-prices": {
+      "schedule": "0 17 * * *",
       "path": "/api/cron/prices",
-      "schedule": "0 17 * * *"
+      "requestMethod": "GET"
     }
-  ],
-  "regions": ["cle1"]
+  }
 }

@@ -1,5 +1,5 @@
 import { change, margin, priceExposure } from "@/lib/calc";
-import { day, money, naira, pct, tonnesText, when } from "@/lib/format";
+import { day, money, naira, over, pct, tonnesText, when } from "@/lib/format";
 import type { Market } from "@/server/read";
 import { hueOf } from "./emblem";
 import { PriceChart } from "./price-chart";
@@ -27,9 +27,10 @@ export function PriceNow({ m, small }: { m: Market; small?: boolean }) {
             Outdated, {day(m.latest.asOf)}
           </Chip>
         )}
-        {moved != null && (
+        {moved && (
           <Chip icon="chart">
-            {moved === 0 ? "No change" : `${moved > 0 ? "Up" : "Down"} ${pct(Math.abs(moved))}`} in 30 days
+            {moved.pct === 0 ? "No change" : `${moved.pct > 0 ? "Up" : "Down"} ${pct(Math.abs(moved.pct))}`}{" "}
+            {over(moved)}
           </Chip>
         )}
         {m.latest.method === "manual" && <Chip icon="edit">Entered by hand</Chip>}

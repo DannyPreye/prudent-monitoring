@@ -1,5 +1,5 @@
 import { change, shortfallPct } from "./calc";
-import { day, daysTo, inDays, money, naira, pct, tonnesText } from "./format";
+import { day, daysTo, inDays, money, naira, over, pct, tonnesText } from "./format";
 
 export type Sign = { key: string; title: string; detail: string };
 type Trade = {
@@ -60,10 +60,10 @@ export function earlySigns(t: Trade, m?: Prices | null): Sign[] {
   if (!m?.latest || m.stale) return signs;
 
   const moved = change(m.series, 30);
-  if (moved != null && -moved > t.priceDropThresholdPct / 2 && -moved <= t.priceDropThresholdPct)
+  if (moved && -moved.pct > t.priceDropThresholdPct / 2 && -moved.pct <= t.priceDropThresholdPct)
     signs.push({
       key: `falling:${t.id}`,
-      title: `The ${t.commodity.name.toLowerCase()} price is down ${pct(-moved)} in 30 days`,
+      title: `The ${t.commodity.name.toLowerCase()} price is down ${pct(-moved.pct)} ${over(moved)}`,
       detail: `Now ${money(m.latest.perTonne, m.latest.perTonneCurrency)} a tonne. An alert is raised past ${pct(t.priceDropThresholdPct)}.`,
     });
   const now = m.commodity.comparable && m.nairaPerTonne ? Math.round(m.nairaPerTonne * 100) : null;

@@ -57,4 +57,7 @@ export function inDays(d: string, from = today()) {
   const span = plural(size, far ? "month" : "day");
   return n > 0 ? `in ${span}` : `${span} ago`;
 }
+/** How long a price change covers: "in 30 days", or "since 23 Dec 2026" when the prices do not go back that far. */
+export const over = (c: { days: number; since: Date | null }) =>
+  c.since ? `since ${day(c.since)}` : `in ${c.days} days`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

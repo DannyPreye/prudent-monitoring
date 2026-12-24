@@ -4,7 +4,7 @@ This takes about ten minutes. Every business here is fictional.
 
 ## Sign in
 
-There is one sign-in page for everyone. The account decides which portal opens. The password comes with the submission, and it is the same for all six accounts.
+Go to https://prudent-trade-monitoring.vercel.app. There is one sign-in page for everyone. The account decides which portal opens. The password comes with the submission, and it is the same for all six accounts.
 
 | Portal            | Email                     | What it holds                               |
 | ----------------- | ------------------------- | ------------------------------------------- |

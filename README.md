@@ -4,6 +4,8 @@ Independent monitoring of financed trade. Prudent counts what an investee has ac
 
 One picture runs through the app and its emails: **a stack of sacks is the volume agreed. Solid sacks are what Prudent has counted, hatched ones are missing, and pale ones are still to come.**
 
+**Live at https://prudent-trade-monitoring.vercel.app**
+
 - [How to test it](docs/how-to-test.md): the three portals, the sample accounts, and how Prudent approves a new business
 - [Technical document](docs/technical-document.md): architecture, data sources, decisions and limits
 
@@ -30,7 +32,7 @@ With `DATABASE_URL` in `.env.local`, everything you run locally uses that databa
 2. Add `DATABASE_URL`, `BETTER_AUTH_SECRET`, `CRON_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `MANSA_API_KEY` and `METALCHARTS_API_KEY`. Leave `BETTER_AUTH_URL` out, because the app uses its Vercel address. Set it only for a custom domain.
 3. Run `pnpm run setup` on your own computer against the same database: once before the first deploy, and again whenever `drizzle/` has a new file. It is safe to repeat.
 
-Vercel then calls `/api/cron/prices` every day at 17:00 UTC to check prices and risks.
+Vercel then calls `/api/cron/prices` every day at 17:00 UTC to check prices and risks, as set in `vercel.json`. After that, every push to `main` goes live by itself.
 
 ### Checks
 

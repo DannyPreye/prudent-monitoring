@@ -9,7 +9,7 @@ import {
   repaymentRisk,
   toPerTonne,
 } from "@/lib/calc";
-import { inDays, naira, pct, today } from "@/lib/format";
+import { inDays, naira, over, pct, today } from "@/lib/format";
 import { repaymentInput, transactionInput } from "@/lib/inputs";
 import { concentration, earlySigns, health } from "@/lib/signals";
 import { parseMansa, parseMetalCharts, parseNinjas, parseYahoo } from "@/market/feeds";
@@ -84,11 +84,18 @@ describe("price feeds", () => {
 describe("what the market means", () => {
   const at = (day: number, value: number) => ({ at: new Date(Date.UTC(2026, 11, day)), value });
   it("measures a move only when there is an earlier price", () => {
-    expect(change([at(1, 200), at(20, 180)], 30)).toBe(-10);
+    expect(change([at(1, 200), at(20, 180)], 19)).toEqual({ pct: -10, days: 19, since: null });
     expect(change([at(1, 200)], 30)).toBeNull();
     expect(change([], 30)).toBeNull();
   });
-  it("ignores prices from before the period", () => expect(change([at(1, 999), at(15, 100), at(20, 90)], 7)).toBe(-10));
+  it("ignores prices from before the period", () =>
+    expect(change([at(1, 999), at(15, 100), at(20, 90)], 7)).toEqual({ pct: -10, days: 7, since: null }));
+  it("says where it starts from while a source is newer than the period", () => {
+    const c = change([at(23, 200), at(24, 190)], 30)!;
+    expect(c.pct).toBe(-5);
+    expect(over(c)).toBe("since 23 Dec 2026");
+    expect(over(change([at(1, 200), at(23, 200), at(24, 190)], 7)!)).toBe("in 7 days");
+  });
   it("works out value, profit and how far a price can fall", () =>
     expect(priceExposure(80, 100_000_000, 140_000_000)).toEqual({
       value: 11_200_000_000,
