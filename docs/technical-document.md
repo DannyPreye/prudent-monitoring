@@ -64,7 +64,7 @@ I used one AI tool, Claude Code (Claude Opus), from start to finish.
 
 ## 4. Working hours
 
-**Daniel: write your actual hours here before you submit.**
+7.5 hours, over 23 and 24 December 2026.
 
 ## 5. Decisions and trade-offs
 
