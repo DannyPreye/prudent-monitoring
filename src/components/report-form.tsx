@@ -1,11 +1,12 @@
 "use client";
 import { useRef, useState } from "react";
 import { procurementRisk, shortfallPct } from "@/lib/calc";
-import { pct, today, tonnesText } from "@/lib/format";
+import { inRed, pct, today, tonnesText } from "@/lib/format";
+import { MAX_UPLOAD, tooBig, weight } from "@/lib/uploads";
 import { saveDraft } from "@/server/actions";
 import { typedNumber } from "./amounts";
-import { FilePicker } from "./files";
-import { Field, Problems, Say, useSend } from "./form";
+import { FilePicker, fit } from "./files";
+import { Field, Problems, Say, useSend, type Action } from "./form";
 import { Icon } from "./icons";
 import { Stack, StackKey } from "./stack";
 import { Card } from "./ui";
@@ -31,6 +32,15 @@ type Props = {
   children?: React.ReactNode;
 };
 
+/** Files that are too big are caught here, because the host would refuse the whole report. */
+const save: Action = async (before, data) => {
+  const files = await fit(data.getAll("files").filter((x): x is File => x instanceof File && x.size > 0));
+  if (weight(files) > MAX_UPLOAD) return { error: inRed(1), fields: { files: tooBig(files) }, n: Date.now() };
+  data.delete("files");
+  for (const f of files) data.append("files", f);
+  return saveDraft(before, data);
+};
+
 /** Writes or edits a draft, and shows what publishing it would do before anyone publishes. */
 export function ReportForm({
   transactionId,
@@ -43,7 +53,7 @@ export function ReportForm({
   children,
 }: Props) {
   const form = useRef<HTMLFormElement>(null),
-    { state, send, pending } = useSend(saveDraft, { form });
+    { state, send, pending } = useSend(save, { form });
   const [count, setCount] = useState(r?.tonnesToDate?.toString() ?? ""),
     [due, setDue] = useState((r?.tonnesDueByVisit ?? expected).toString());
   const c = typedNumber(count),

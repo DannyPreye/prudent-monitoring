@@ -756,6 +756,10 @@
       bottom: 1.25rem;
     }
   }
+  /* What gets the focus, and the problem written under it, is scrolled clear of the bar. */
+  html:has(.bar) {
+    scroll-padding-bottom: 14rem;
+  }
 
   /* ---- Side panel: from the right on a computer, from the bottom on a phone ---- */
   .drawer {

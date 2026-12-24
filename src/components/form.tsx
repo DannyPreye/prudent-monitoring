@@ -1,4 +1,5 @@
 "use client";
+import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
 import { createContext, startTransition, useActionState, useContext, useEffect, useId, useRef, useState } from "react";
 import { inRed } from "@/lib/format";
 import type { FormState } from "@/server/actions";
@@ -30,7 +31,7 @@ export function Problems({ of = NONE, children }: { of?: Found; children: React.
   );
 }
 /** One field's problem, and what to call when its answer is edited. */
-function useProblem(name: string) {
+export function useProblem(name: string) {
   const { left, fixed } = useContext(Left),
     bad = left[name];
   return [
@@ -40,6 +41,14 @@ function useProblem(name: string) {
     },
   ] as const;
 }
+
+/** Why no answer came back, for someone whose text is still in the form. */
+const unanswered = (e: unknown) =>
+  unstable_isUnrecognizedActionError(e)
+    ? "Prudent was updated while this page was open. Copy what you typed, then reload the page."
+    : navigator.onLine
+      ? "The connection dropped before an answer came back. What you typed is still here. Check whether it went through before you try again."
+      : "You are offline, so nothing was sent. What you typed is still here. Try again when you are connected.";
 
 /** Sends a form without losing what was typed, then says what happened. */
 export function useSend(
@@ -57,7 +66,14 @@ export function useSend(
   },
 ) {
   const [state, run, pending] = useActionState(async (before: FormState, data: FormData) => {
-    const now = await action(before, data);
+    let now: FormState;
+    try {
+      now = await action(before, data);
+    } catch (e) {
+      // Moving to another page arrives here too, and Next deals with that.
+      unstable_rethrow(e);
+      return { error: unanswered(e), n: Date.now() };
+    }
     // Said here and not after drawing, because saving can take this form off the page.
     if (now.done && !inline && !now.link) toast(now.done);
     return now;

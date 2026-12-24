@@ -75,7 +75,7 @@ I used one AI tool, Claude Code (Claude Opus), from start to finish.
 - **An alert is raised once per cause.** It updates itself, and closes itself when the figures recover. If a person closes it, it comes back only if things get worse. If the problem goes away and later returns, that is a new alert. People are emailed once, and again only if it becomes more serious.
 - **Investors on the same transaction never learn about each other.** Each one sees their own capital, repayments and late money, and the advice meant for them or for everyone. This holds in the app, the history and the emails.
 - **Early signs are separate from alerts.** A price drifting down or too much money with one business is shown before any limit is broken, and nobody is asked to act yet.
-- **Evidence is stored in the database.** It is simple and private, and every file is read through the same access rule. It limits each upload to 4 MB.
+- **Evidence is stored in the database.** It is simple and private, and every file is read through the same access rule. It limits each save to 4 MB. Bigger photos are made smaller in the browser first, which also removes the time and place a phone stores inside them.
 - **One person can write, verify and publish.** This lets a reviewer run the whole flow alone. The history records who did each step.
 - **Money is stored as whole kobo,** so totals are never off by a rounding error.
 
@@ -99,7 +99,7 @@ I used one AI tool, Claude Code (Claude Opus), from start to finish.
 1. A second person must verify a report before it is published.
 2. A queue for emails, so that no message is lost.
 3. Two-step sign-in, at least for Prudent's team.
-4. Evidence in private file storage, with virus scanning.
+4. Evidence in private file storage, with virus scanning and the original photos kept.
 5. Access rules inside the database too (row-level security), as a second lock behind the app's own.
 6. A paid price feed with a contract, and a source for Nigerian sesame.
 7. Error monitoring, tested backups, and automatic checks on every change.

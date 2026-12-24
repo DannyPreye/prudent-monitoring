@@ -15,6 +15,7 @@ import {
   reportInput,
   transactionInput,
 } from "@/lib/inputs";
+import { MAX_UPLOAD, tooBig, weight } from "@/lib/uploads";
 import { assertPrudent, Refused, type Viewer } from "./access";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -41,7 +42,6 @@ const log = (
   });
 
 export type UploadFile = { name: string; bytes: Buffer };
-export const MAX_UPLOAD = 4 * 1024 * 1024;
 /** Decide the type from the bytes, never from what the browser claims. */
 export function sniff(b: Buffer): string | null {
   if (b.subarray(0, 5).toString("latin1") === "%PDF-") return "application/pdf";
@@ -286,8 +286,8 @@ const checkMilestones = async (tx: Tx, transactionId: string, ids: string[]) => 
   if (rows.length !== new Set(ids).size) throw new Refused("A milestone does not belong to this transaction.");
 };
 async function addEvidence(tx: Tx, reportId: string, files: UploadFile[]) {
-  if (files.reduce((n, f) => n + f.bytes.length, 0) > MAX_UPLOAD)
-    throw new Refused("Files can total 4 MB per save. Save, then add the rest.");
+  const sizes = files.map((f) => ({ size: f.bytes.length }));
+  if (weight(sizes) > MAX_UPLOAD) throw new Refused(tooBig(sizes));
   for (const f of files) {
     const mime = sniff(f.bytes);
     if (!mime) throw new Refused(`${f.name} is not a PDF, JPEG, PNG or WebP file.`);

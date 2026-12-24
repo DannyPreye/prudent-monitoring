@@ -52,6 +52,23 @@ export const mailed = async (to: string, subject: string) => {
   return inbox(to, subject)[0];
 };
 
+/** A 12-megapixel photo with camera-like grain, which makes it heavier than one save can carry. */
+export const phonePhoto = async (page: Page) =>
+  Buffer.from(
+    await page.evaluate(async () => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 4032, height: 3024 }),
+        pen = canvas.getContext("2d")!,
+        shot = pen.createImageData(canvas.width, canvas.height);
+      for (let i = 0; i < shot.data.length; i += 4) {
+        const light = 90 + 70 * Math.sin(i / 90_000) + Math.random() * 46;
+        shot.data.set([light + 25, light, light - 35, 255], i);
+      }
+      pen.putImageData(shot, 0, 0);
+      return canvas.toDataURL("image/jpeg", 0.92).split(",")[1];
+    }),
+    "base64",
+  );
+
 /** Nothing on the page is wider than the screen. */
 export const fits = async (page: Page) => {
   const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

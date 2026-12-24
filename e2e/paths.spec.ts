@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { samplePdf } from "../src/server/seed";
-import { as, daysAgo, heading, inMenu, main, openTransaction, panel, section } from "./helpers";
+import { as, daysAgo, fits, heading, inMenu, main, openTransaction, panel, phonePhoto, section } from "./helpers";
 
 test("each job on Prudent's home page opens the right form in one click", async ({ page }) => {
   await as(page, "Prudent");
@@ -132,6 +132,72 @@ test("saving a draft twice keeps one copy of each file", async ({ page }) => {
   await expect(files).toHaveCount(0);
   await page.getByRole("button", { name: "Save and verify" }).click();
   await expect(page.getByText(/at least one file/i).first()).toBeVisible();
+});
+
+test("a save that cannot go through keeps the report, and a big photo is made smaller", async ({ page }) => {
+  await as(page, "Prudent");
+  await page.setViewportSize({ width: 360, height: 780 });
+  const photo = await phonePhoto(page),
+    name = "WhatsApp Image 2026-12-20 at 14.32.10 (3) from the store keeper",
+    limit = 4 * 1024 * 1024;
+  expect(photo.length).toBeGreaterThan(limit);
+  await openTransaction(page, "Horizon Trading");
+  await main(page).getByRole("link", { name: "Write a report" }).first().click();
+  const evidence = page.getByLabel("Evidence to add"),
+    findings = page.getByLabel("Findings"),
+    save = page.getByRole("button", { name: "Save draft" }),
+    written = "Counted every row twice with the store keeper.";
+  await page.getByLabel("Title").fill("Evening count");
+  await page.getByLabel("Date of visit").fill(daysAgo(1));
+  await page.getByLabel("Where").fill("Kaduna");
+  await findings.fill(written);
+
+  await test.step("a document that is too big is refused beside the file", async () => {
+    const survey = Buffer.alloc(limit + 1024 * 1024, "%PDF-1.7 ");
+    await evidence.setInputFiles({ name: "survey.pdf", mimeType: "application/pdf", buffer: survey });
+    await save.click();
+    await expect(page.getByText("Check the answer marked in red.")).toBeVisible();
+    const problem = page.getByText("This file is 5.0 MB, and the limit is 4 MB. Add a smaller copy.");
+    await expect(problem).toHaveCount(1);
+    await expect(evidence).toBeFocused();
+    const [says, bar] = [await problem.boundingBox(), await page.locator(".bar").boundingBox()];
+    expect(says!.y + says!.height, "the problem is hidden behind the save bar").toBeLessThanOrEqual(bar!.y);
+    await expect(findings).toHaveValue(written);
+  });
+
+  await test.step("without a connection nothing is lost", async () => {
+    await evidence.setInputFiles({ name: `${name}.jpeg`, mimeType: "image/jpeg", buffer: photo });
+    await fits(page);
+    await expect(page.getByText(/^This photo is \d\.\d MB\. It is made smaller when you save\.$/)).toBeVisible();
+    await page.context().setOffline(true);
+    await save.click();
+    await expect(page.getByText("You are offline, so nothing was sent.")).toBeVisible();
+    await expect(findings).toHaveValue(written);
+    await page.context().setOffline(false);
+  });
+
+  await test.step("a dropped connection says so, and nothing is lost", async () => {
+    await page.route("**/reports/new", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
+    await save.click();
+    await expect(page.getByText("The connection dropped before an answer came back.")).toBeVisible();
+    await expect(findings).toHaveValue(written);
+    await page.unroute("**/reports/new");
+  });
+
+  await test.step("the photo is saved, smaller but still sharp", async () => {
+    await save.click();
+    await expect(page.getByText("Draft saved.")).toBeVisible();
+    await expect(findings).toHaveValue(written);
+    await fits(page);
+    const file = page.getByRole("link", { name: `${name}.jpg` });
+    const saved = await (await page.request.get((await file.getAttribute("href"))!)).body();
+    expect(saved.length).toBeLessThanOrEqual(limit);
+    const wide = await file.getByRole("img").evaluate(async (el: HTMLImageElement) => {
+      await el.decode();
+      return el.naturalWidth;
+    });
+    expect(wide).toBeGreaterThan(2400);
+  });
 });
 
 test("a published report is amended as a new version, and both stay on record", async ({ page }) => {

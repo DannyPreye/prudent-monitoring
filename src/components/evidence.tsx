@@ -1,3 +1,4 @@
+import { fileSize } from "@/lib/uploads";
 import { removeEvidence } from "@/server/actions";
 import type { TransactionDetail } from "@/server/read";
 import { ActionForm } from "./form";
@@ -35,7 +36,7 @@ export function EvidenceTiles({ files, removable }: { files: File[]; removable?:
                 {e.name}
               </span>
               <span className="meta block text-[0.8125rem]">
-                {KIND[e.mime] ?? "File"}, {Math.max(1, Math.round(e.size / 1024))} KB
+                {KIND[e.mime] ?? "File"}, {fileSize(e.size)}
               </span>
               <span className="block text-[0.8125rem] text-faint" title={`SHA-256 ${e.sha256}`}>
                 Fingerprint {e.sha256.slice(0, 12)}
