@@ -1,6 +1,6 @@
 import { DrawerButton } from "@/components/drawer";
 import { AlertForm } from "@/components/forms";
-import { EarlySign, RiskItem, riskWords } from "@/components/risk";
+import { EarlySign, RiskItem, riskWords, whoCanAct } from "@/components/risk";
 import { Card, Empty } from "@/components/ui";
 import { day, pct } from "@/lib/format";
 import { earlySigns } from "@/lib/signals";
@@ -10,7 +10,6 @@ export function RisksTab({ t, staff }: { t: TransactionDetail; staff: boolean })
   const open = t.allAlerts.filter((a) => a.status !== "resolved"),
     closed = t.allAlerts.filter((a) => a.status === "resolved"),
     signs = earlySigns(t, t.market);
-  const parties = [t.owner.name, ...t.investors.filter((i) => !i.endedAt).map((i) => i.name)];
   const raise = staff && (
     <DrawerButton
       label="Raise an alert"
@@ -32,7 +31,7 @@ export function RisksTab({ t, staff }: { t: TransactionDetail; staff: boolean })
         {open.length ? (
           <div className="rows border-t border-line">
             {open.map((a) => (
-              <RiskItem key={a.id} a={a} staff={staff} parties={parties} />
+              <RiskItem key={a.id} a={a} staff={staff} parties={whoCanAct(t, a)} />
             ))}
           </div>
         ) : (

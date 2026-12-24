@@ -2,7 +2,7 @@ import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { mails, type About, type Advice, type Risk } from "@/emails";
-import type { Viewer } from "./access";
+import { isMeantFor, type Viewer } from "./access";
 import type { Answer } from "./joining";
 import { mailReady, sendMail, type Mail } from "./mail";
 import { listTransactions, type TransactionSummary } from "./read";
@@ -58,7 +58,12 @@ export const tellAnswer = ({ answer, business, side, people }: Answer) =>
   );
 
 /* ---- Records ---- */
-type Reader = { email: string; about: About; /** The record exactly as this person sees it. */ t: TransactionSummary };
+type Reader = {
+  viewer: Viewer;
+  email: string;
+  about: About;
+  /** The record exactly as this person sees it. */ t: TransactionSummary;
+};
 /**
  * Everyone outside Prudent who can open a transaction. Each comes with the record as the app would show it to them,
  * through the same access rule as every page, so an email can never say more than the app does.
@@ -90,6 +95,7 @@ async function readersOf(db: Db, transactionId: string, onlyOrg?: string): Promi
       return t
         ? [
             {
+              viewer,
               email: u.email,
               t,
               about: {
@@ -156,13 +162,12 @@ export async function tellRisks(db: Db) {
   for (const a of [...found, ...known.filter((k) => !found.some((f) => f.id === k.id))]) {
     const isNew = found.includes(a),
       url = `${siteUrl()}/transactions/${a.transactionId}?tab=risks`;
-    const advice: Advice[] = advised
-      .filter((r) => r.alertId === a.id)
-      .map(({ action, owner, dueOn }) => ({ action, owner, dueOn }));
     if (!readers.has(a.transactionId)) readers.set(a.transactionId, readersOf(db, a.transactionId));
-    for (const { email, about, t } of await readers.get(a.transactionId)!) {
-      // Only what this person can also see in the app. A late repayment is not another investor's business.
-      if (!t.alerts.some((x) => x.id === a.id)) continue;
+    for (const { viewer, email, about, t } of await readers.get(a.transactionId)!) {
+      if (!isMeantFor(viewer, a.investorId)) continue;
+      const advice: Advice[] = advised
+        .filter((r) => r.alertId === a.id && isMeantFor(viewer, r.investorId))
+        .map(({ action, owner, dueOn }) => ({ action, owner, dueOn }));
       const risk: Risk = {
         kind: a.kind,
         severity: a.severity,

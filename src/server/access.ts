@@ -1,6 +1,7 @@
 import { and, eq, exists, isNull, or, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { getDb, type Db } from "@/db";
-import { alerts, mandates, transactions } from "@/db/schema";
+import { mandates, transactions } from "@/db/schema";
 
 export type Viewer = {
   userId: string;
@@ -36,9 +37,14 @@ export function visibleTo(viewer: Viewer, db: Db = getDb()): SQL {
   );
 }
 
-/** Some alerts concern one investor's contract. Another investor on the same transaction is never told about them. */
-export const alertsFor = (viewer: Viewer) =>
-  viewer.role === "investor" ? or(isNull(alerts.investorId), eq(alerts.investorId, viewer.orgId!)) : undefined;
+/**
+ * An alert or a recommendation can concern one investor, such as a late repayment on their contract. Another investor on
+ * the same transaction is never told about it. The first is for queries, the second for a row already in hand.
+ */
+export const meantFor = (viewer: Viewer, investorId: AnyPgColumn) =>
+  viewer.role === "investor" ? or(isNull(investorId), eq(investorId, viewer.orgId!)) : undefined;
+export const isMeantFor = (viewer: Viewer, investorId: string | null) =>
+  viewer.role !== "investor" || !investorId || investorId === viewer.orgId;
 
 export function assertAdmin(viewer: Viewer) {
   if (viewer.role !== "prudent" || !viewer.isAdmin) throw new NotAllowed("Only a Prudent admin can manage accounts.");

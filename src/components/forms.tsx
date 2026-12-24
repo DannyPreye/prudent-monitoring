@@ -91,7 +91,12 @@ export function RecommendForm({ alertId, parties }: { alertId: string; parties: 
     <ActionForm action={recommend} submit="Share with both parties" icon="send">
       <input type="hidden" name="alertId" value={alertId} />
       <Field as="textarea" label="What should happen" name="action" />
-      <Field as="select" label="Who acts" name="owner">
+      <Field
+        as="select"
+        label="Who acts"
+        name="owner"
+        hint={parties.length > 2 && "What you ask of one investor is not shown to the others."}
+      >
         {[...parties, "Prudent"].map((p) => (
           <option key={p}>{p}</option>
         ))}

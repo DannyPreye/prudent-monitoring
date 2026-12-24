@@ -2,7 +2,7 @@ import Link from "next/link";
 import { day, inDays, plural, today, when } from "@/lib/format";
 import type { Sign } from "@/lib/signals";
 import { resolveAlert } from "@/server/actions";
-import type { RiskRow } from "@/server/read";
+import type { RiskRow, TransactionSummary } from "@/server/read";
 import { DrawerButton } from "./drawer";
 import { ActionForm } from "./form";
 import { RecommendForm } from "./forms";
@@ -13,6 +13,12 @@ import { Chip, Tile } from "./ui";
 type Alert = Omit<RiskRow, "transactionId" | "ref" | "transaction" | "owner" | "commodity" | "slug"> &
   Partial<Pick<RiskRow, "transactionId" | "transaction" | "owner">>;
 type Rec = RiskRow["recommendations"][number];
+
+/** Who can be asked to act. A risk on one contract never involves another investor. */
+export const whoCanAct = (t: Pick<TransactionSummary, "owner" | "investors">, a: { investorId: string | null }) => [
+  t.owner.name,
+  ...t.investors.filter((i) => !i.endedAt && (!a.investorId || a.investorId === i.investorId)).map((i) => i.name),
+];
 
 /** The advice that matters most to a reader: their own part, then the other party's, then Prudent's. */
 export const mainAdvice = (recs: Rec[], reader?: string) =>

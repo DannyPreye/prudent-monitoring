@@ -1,4 +1,4 @@
-import { EarlySign, RiskItem, riskWords } from "@/components/risk";
+import { EarlySign, RiskItem, riskWords, whoCanAct } from "@/components/risk";
 import { Card, Empty, PageHead } from "@/components/ui";
 import { getDb } from "@/db";
 import { plural } from "@/lib/format";
@@ -26,9 +26,9 @@ export default async function Risks() {
       ).map((s) => ({ s, about: { href: `/transactions/${t.id}`, label: `${t.owner.name}, ${t.title}` } })),
     ),
   ];
-  const partiesTo = (id: string) => {
-    const t = list.find((x) => x.id === id);
-    return t ? [t.owner.name, ...t.investors.filter((i) => !i.endedAt).map((i) => i.name)] : [];
+  const partiesTo = (a: (typeof open)[number]) => {
+    const t = list.find((x) => x.id === a.transactionId);
+    return t && whoCanAct(t, a);
   };
   return (
     <>
@@ -45,7 +45,7 @@ export default async function Risks() {
           {open.length ? (
             <div className="rows border-t border-line">
               {open.map((a) => (
-                <RiskItem key={a.id} a={a} staff={staff} parties={partiesTo(a.transactionId)} linked />
+                <RiskItem key={a.id} a={a} staff={staff} parties={partiesTo(a)} linked />
               ))}
             </div>
           ) : (

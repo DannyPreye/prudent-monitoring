@@ -147,6 +147,23 @@ describe("risks", () => {
     ]);
     expect(sent[0].text).toContain("Buy the missing sesame.");
   });
+  it("sends advice for one investor to that investor and the business, not to the other investor", async () => {
+    const id = await idOf("Alpha Commodities"),
+      [alert] = await w.db.select().from(s.alerts);
+    await svc.addInvestor(w.db, w.desk, {
+      transactionId: id,
+      investorId: w.b.orgId,
+      contractRef: "INV-B/ALPHA/01",
+      principal: "5,000,000",
+      effectiveFrom: "2026-10-06",
+    });
+    await svc.recommend(w.db, w.desk, { alertId: alert.id, action: "Hold the payment.", owner: "Investor B" });
+    await tellRisks(w.db);
+    expect(lines(news())).toEqual([
+      "office@alpha.example: What Prudent recommends: Alpha Commodities, PM-0001",
+      "team@investor-b.example: What Prudent recommends: Alpha Commodities, PM-0001",
+    ]);
+  });
   it("puts advice given straight away in the same email", async () => {
     const id = await idOf("Horizon Trading");
     await svc.raiseAlert(w.db, w.desk, id, {

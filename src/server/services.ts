@@ -582,6 +582,7 @@ async function contractsOn(tx: Tx, transactionId: string) {
       investorId: s.mandates.investorId,
       investor: s.organisations.name,
       ref: s.mandates.contractRef,
+      endedAt: s.mandates.endedAt,
       principal: s.mandates.principal,
       paid: sql<string>`coalesce(sum(${s.repayments.amount}), 0)`,
     })
@@ -726,6 +727,20 @@ export async function raiseAlert(db: Db, v: Viewer, transactionId: string, raw: 
     await log(tx, v, transactionId, "alert.raised", `Raised an alert: ${input.title}`);
   });
 }
+/** The investor being asked to act, or null for the investee and Prudent. Nobody who cannot see the alert can be asked. */
+async function investorAsked(tx: Tx, a: typeof s.alerts.$inferSelect, owner: string) {
+  if (owner === "Prudent") return null;
+  const [investee] = await tx
+    .select({ name: s.organisations.name })
+    .from(s.transactions)
+    .innerJoin(s.organisations, eq(s.organisations.id, s.transactions.ownerId))
+    .where(eq(s.transactions.id, a.transactionId));
+  if (owner === investee.name) return null;
+  const asked = (await contractsOn(tx, a.transactionId)).find((c) => c.investor === owner && !c.endedAt);
+  if (!asked || (a.investorId && a.investorId !== asked.investorId))
+    throw new Refused("Choose who acts from the list.");
+  return asked.investorId;
+}
 export async function recommend(db: Db, v: Viewer, raw: unknown) {
   assertPrudent(v);
   const input = recommendationInput.parse(raw);
@@ -733,7 +748,8 @@ export async function recommend(db: Db, v: Viewer, raw: unknown) {
     const [a] = await tx.select().from(s.alerts).where(eq(s.alerts.id, input.alertId)).for("update");
     if (!a) throw new Refused("That alert no longer exists.");
     if (a.status === "resolved") throw new Refused("That alert is already closed.");
-    await tx.insert(s.recommendations).values({ ...input, createdBy: v.userId });
+    const investorId = await investorAsked(tx, a, input.owner);
+    await tx.insert(s.recommendations).values({ ...input, investorId, createdBy: v.userId });
     await tx.update(s.alerts).set({ status: "mitigating" }).where(eq(s.alerts.id, a.id));
     await log(
       tx,
@@ -741,7 +757,7 @@ export async function recommend(db: Db, v: Viewer, raw: unknown) {
       a.transactionId,
       "recommendation.added",
       `Recommended to ${input.owner}: ${input.action}`,
-      concerning(a.investorId),
+      concerning(a.investorId ?? investorId),
     );
     return a.transactionId;
   });

@@ -184,7 +184,27 @@ test("a changed agreement and a second investor reach the right people", async (
   await panel(page).getByRole("button", { name: "Add this investor" }).click();
   await expect(page.getByText("Investor B can see this transaction now.")).toBeVisible();
 
+  // Advice for one investor stays between that investor, the business and Prudent.
+  await section(page, "Risks").click();
+  await page.getByRole("button", { name: "Raise an alert" }).click();
+  await panel(page).getByLabel("What is the risk?").fill("The mill pays late");
+  await panel(page).getByLabel("What you know").fill("Two other suppliers waited a month.");
+  await panel(page).getByRole("button", { name: "Raise the alert" }).click();
+  const risk = main(page).getByRole("article").filter({ hasText: "The mill pays late" });
+  await risk.getByRole("button", { name: "Recommend an action" }).click();
+  await panel(page).getByLabel("What should happen").fill("Hold the second payment.");
+  await expect(panel(page).getByText("What you ask of one investor is not shown to the others.")).toBeVisible();
+  await panel(page).getByLabel("Who acts").selectOption({ label: "Investor B" });
+  await panel(page).getByRole("button", { name: "Share with both parties" }).click();
+  await expect(risk).toContainText("Investor B: Hold the second payment.");
+  await as(page, "Investor A");
+  await page.goto(`${record}?tab=risks`);
+  await expect(risk).toContainText("Prudent is preparing a recommendation.");
+  await expect(page.getByText(/Hold the second payment|Investor B/)).toHaveCount(0);
+
   await as(page, "Investor B");
+  await page.goto(`${record}?tab=risks`);
+  await expect(risk).toContainText("Investor B: Hold the second payment.");
   await page.goto(record);
   await expect(main(page).getByText("₦7m", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Investor A")).toHaveCount(0);

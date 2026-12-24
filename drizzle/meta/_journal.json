@@ -50,6 +50,13 @@
       "when": 1798103597451,
       "tag": "0006_repayment_overdue",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798104807609,
+      "tag": "0007_advice_for_one_investor",
+      "breakpoints": true
     }
   ]
 }

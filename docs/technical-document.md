@@ -73,7 +73,7 @@ I used one AI tool, Claude Code (Claude Opus), from start to finish.
 - **A published report is locked.** A correction is a new version with a reason. The old one stays readable.
 - **"Tonnes due by this visit."** A count taken halfway through buying is not a shortfall. The figure starts at the full agreed volume, and whoever writes the report can lower it.
 - **An alert is raised once per cause.** It updates itself, and closes itself when the figures recover. If a person closes it, it comes back only if things get worse. If the problem goes away and later returns, that is a new alert. People are emailed once, and again only if it becomes more serious.
-- **A late repayment belongs to one contract.** Each investor is told about their own late money, with the exact amount. Another investor on the same transaction is never told, in the app, the history or an email.
+- **Investors on the same transaction never learn about each other.** Each one sees their own capital, repayments and late money, and the advice meant for them or for everyone. This holds in the app, the history and the emails.
 - **Early signs are separate from alerts.** A price drifting down or too much money with one business is shown before any limit is broken, and nobody is asked to act yet.
 - **Evidence is stored in the database.** It is simple and private, and every file is read through the same access rule. It limits each upload to 4 MB.
 - **One person can write, verify and publish.** This lets a reviewer run the whole flow alone. The history records who did each step.

@@ -415,6 +415,8 @@ export const recommendations = pgTable(
       .references(() => alerts.id),
     action: text("action").notNull(),
     owner: text("owner").notNull(),
+    /** Set when an investor was asked to act. Other investors never see it. */
+    investorId: uuid("investor_id").references(() => organisations.id),
     dueOn: date("due_on"),
     createdBy: text("created_by")
       .notNull()

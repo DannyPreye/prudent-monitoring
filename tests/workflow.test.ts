@@ -489,6 +489,52 @@ describe("managing a record after it is opened", () => {
     expect(JSON.stringify(b.history)).not.toContain("₦100m");
     expect(JSON.stringify(await listActivity(w.db, w.a))).not.toContain("Investor B");
   });
+  /** A risk that everyone on the transaction can see. */
+  const leak = async () => {
+    const { t } = await terms();
+    await svc.raiseAlert(w.db, w.desk, t.id, {
+      title: "The store roof leaks",
+      detail: "Rain reached the sacks by the door.",
+      severity: "watch",
+    });
+    const alert = (await getTransaction(w.db, w.desk, t.id))!.alerts.find((a) => a.kind === "manual")!;
+    return { t, alert };
+  };
+  it("keeps advice for one investor away from the other", async () => {
+    const { t, alert } = await leak();
+    const ask = (owner: string, action: string, alertId = alert.id) =>
+      svc.recommend(w.db, w.desk, { alertId, owner, action });
+    await ask("Investor B", "Hold the second payment.");
+    await ask("Alpha Commodities", "Buy the missing sesame.");
+    await ask("Prudent", "Count again in January.");
+    const everything = async (v: W["a"]) =>
+      JSON.stringify([
+        await getTransaction(w.db, v, t.id),
+        await listTransactions(w.db, v),
+        await listRisks(w.db, v),
+        await listActivity(w.db, v),
+      ]);
+    for (const v of [w.desk, w.alpha, w.b]) expect(await everything(v)).toContain("Hold the second payment.");
+    const a = await everything(w.a);
+    expect(a).not.toMatch(/Hold the second payment|Investor B/);
+    expect(a).toContain("Buy the missing sesame.");
+    expect(a).toContain("Count again in January.");
+  });
+  it("asks only people who can see the risk", async () => {
+    const { t, alert } = await leak();
+    const ask = (owner: string, alertId = alert.id) =>
+      svc.recommend(w.db, w.desk, { alertId, owner, action: "Call the buyer." });
+    for (const stranger of ["Horizon Trading", "Investor Z"])
+      await expect(ask(stranger)).rejects.toThrow("Choose who acts from the list");
+    const yesterday = new Date(Date.parse(today()) - 86_400_000).toISOString().slice(0, 10);
+    await w.db.update(s.transactions).set({ endsOn: yesterday }).where(eq(s.transactions.id, t.id));
+    await svc.assessAll(w.db);
+    const late = (await getTransaction(w.db, w.a, t.id))!.alerts.find((x) => x.kind === "repayment_overdue")!;
+    await expect(ask("Investor B", late.id)).rejects.toThrow("Choose who acts from the list");
+    await ask("Investor A", late.id);
+    await ask("Alpha Commodities", late.id);
+    expect(JSON.stringify(await listRisks(w.db, w.b))).not.toContain("Call the buyer.");
+  });
   it("adds a commodity once", async () => {
     await svc.createCommodity(w.db, w.desk, { name: "Cocoa beans", benchmark: "Ondo farm gate price" });
     await expect(svc.createCommodity(w.db, w.desk, { name: "cocoa  Beans", benchmark: "x" })).rejects.toThrow(
