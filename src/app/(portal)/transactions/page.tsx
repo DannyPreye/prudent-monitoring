@@ -23,7 +23,7 @@ export default async function Transactions() {
             items={list.map((t) => ({
               key: t.id,
               text: [t.owner.name, t.title, t.ref, t.commodity.name, ...t.investors.map((i) => i.name)].join(" "),
-              groups: [t.alerts.length ? "risk" : "ok", ...(health(t) === "repaid" ? ["repaid"] : [])],
+              groups: [t.alerts.length ? "risk" : health(t) === "repaid" ? "repaid" : "ok"],
               node: <TransactionRow t={t} staff={staff} />,
             }))}
           />

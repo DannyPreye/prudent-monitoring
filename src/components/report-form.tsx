@@ -78,7 +78,7 @@ export function ReportForm({ transactionId, readers, expected, limit, milestones
         </Card>
       </div>
       <div className="bar">
-        <div className="min-w-0 flex-1 basis-64"><Say state={state} />{!state.error && <p className="meta">{r ? "Verifying locks the report. Nobody outside Prudent sees it until you publish." : "A draft stays inside Prudent. You check and publish it next."}</p>}</div>
+        <div className={`min-w-0 flex-1 basis-64 ${state.error ? "" : "max-sm:hidden"}`}><Say state={state} />{!state.error && <p className="meta">{r ? "Verifying locks the report. Nobody outside Prudent sees it until you publish." : "A draft stays inside Prudent. You check and publish it next."}</p>}</div>
         <button form="report" className={`btn ${r ? "second" : ""}`} disabled={pending}>{pending ? "Working…" : "Save draft"}</button>
         {r && <button form="report" name="verify" value="1" className="btn" disabled={pending}><Icon name="shield" size={18} />Save and verify</button>}
       </div>

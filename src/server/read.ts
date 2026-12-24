@@ -189,4 +189,4 @@ export const listCommodities = (db: Db) => db.select().from(s.commodities).order
 export const orgsWithConfirmedEmail = async (db: Db) => new Set((await db.select({ id: s.user.orgId }).from(s.user).where(eq(s.user.emailVerified, true))).map((u) => u.id));
 
 /** A client's own business, for the page they see before any transaction exists. */
-export const getOwnBusiness = async (db: Db, v: Viewer) => (v.orgId ? (await db.select({ name: s.organisations.name, checkedAt: s.organisations.checkedAt }).from(s.organisations).where(eq(s.organisations.id, v.orgId)))[0] : undefined) ?? null;
+export const getOwnBusiness = async (db: Db, v: Viewer) => (v.orgId ? (await db.select({ name: s.organisations.name, checkedAt: s.organisations.checkedAt, contracts: db.$count(s.mandates, eq(s.mandates.investorId, s.organisations.id)) }).from(s.organisations).where(eq(s.organisations.id, v.orgId)))[0] : undefined) ?? null;

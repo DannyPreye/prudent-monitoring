@@ -4,6 +4,7 @@ import { daysTo, inDays, money, naira, pct, tonnesText } from "./format";
 export type Sign = { key: string; title: string; detail: string };
 type Trade = {
   id: string;
+  outstanding: number;
   expectedTonnes: number;
   verifiedTonnes: number | null;
   dueTonnes: number;
@@ -26,6 +27,7 @@ const SOON_DAYS = 14;
 /** Signs of trouble that are still inside the agreed limits. Anything past a limit is an alert instead. */
 export function earlySigns(t: Trade, m?: Prices | null): Sign[] {
   const signs: Sign[] = [];
+  if (!t.outstanding) return signs;
   const short = t.verifiedTonnes == null ? 0 : shortfallPct(t.dueTonnes, t.verifiedTonnes);
   const next = t.milestones.find((x) => !x.done);
   if (next && daysTo(next.dueOn) >= 0 && daysTo(next.dueOn) <= SOON_DAYS) {

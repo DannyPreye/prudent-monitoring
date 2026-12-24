@@ -33,7 +33,7 @@ export async function Business({ viewer, list }: { viewer: Viewer; list: Transac
         </div>
         <div className="grid gap-5">
           <MoneyMeter t={total} />
-          {list.map((t) => <p key={t.id} className="flex items-start gap-2.5"><Icon name="calendar" size={18} className="mt-0.5 text-green" /><NextMilestone milestones={t.milestones} /></p>)}
+          {list.map((t) => <p key={t.id} className="flex items-start gap-2.5"><Icon name="calendar" size={18} className="mt-0.5 text-green" /><NextMilestone t={t} /></p>)}
           <p className="flex items-start gap-2.5"><Icon name={open.length ? "alert" : "shield"} size={18} className={`mt-0.5 ${open.length ? "text-risk" : "text-green"}`} />{riskWords(open.length)}</p>
         </div>
       </section>

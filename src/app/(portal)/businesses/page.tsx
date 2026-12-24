@@ -20,7 +20,7 @@ function BusinessRow({ o, deals, outstanding }: { o: Org; deals: number; outstan
         <h3><Link className="cover" href={`/businesses/${o.id}`}>{o.name}</Link></h3>
         <p className="meta">{[o.kind === "investor" ? "Investor" : "Investee", o.sector, o.location].filter(Boolean).join(", ")}</p>
       </div>
-      {o.checkedAt ? <div className="text-right"><b className="tabular-nums">{naira(outstanding)}</b><p className="meta">outstanding, {plural(deals, "transaction")}</p></div> : <Chip tone="wait" icon="clock">Signed up {day(o.createdAt)}, to check</Chip>}
+      {o.checkedAt ? <div className="max-sm:flex max-sm:basis-full max-sm:items-baseline max-sm:gap-1.5 max-sm:pl-[60px] sm:text-right"><b className="tabular-nums">{naira(outstanding)}</b><p className="meta">outstanding, {plural(deals, "transaction")}</p></div> : <Chip tone="wait" icon="clock">Signed up {day(o.createdAt)}, to check</Chip>}
     </article>
   );
 }

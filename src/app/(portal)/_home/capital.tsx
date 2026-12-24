@@ -3,7 +3,7 @@ import { hueOf } from "@/components/emblem";
 import { Icon } from "@/components/icons";
 import { NoPrice, PriceNow } from "@/components/price";
 import { ReportLine } from "@/components/report-row";
-import { EarlySign } from "@/components/risk";
+import { EarlySign, whoActs } from "@/components/risk";
 import { MoneySplit } from "@/components/split";
 import { TransactionCard } from "@/components/transaction";
 import { Card, Empty, LinkButton, Notice } from "@/components/ui";
@@ -22,7 +22,7 @@ export async function Capital({ viewer, list }: { viewer: Viewer; list: Transact
   const open = risks.filter((r) => r.status !== "resolved"), out = sum(list, "outstanding"), back = sum(list, "repaid"), heavy = concentration(list);
   const signs = [...(heavy ? [{ s: heavy, about: undefined }] : []), ...list.flatMap((t) => earlySigns(t, markets.find((m) => m.commodity.id === t.commodityId)).map((s) => ({ s, about: { href: `/transactions/${t.id}`, label: `${t.owner.name}, ${t.commodity.name.toLowerCase()}` } })))];
   const parts = [...[...list].sort((a, b) => b.outstanding - a.outstanding).map((t) => ({ key: t.id, label: t.owner.name, sub: t.commodity.name, amount: t.outstanding, hue: hueOf(t.commodity.slug), href: `/transactions/${t.id}` })), { key: "back", label: "Back with you", amount: back, hue: "var(--color-ink)" }];
-  const alone = list.length === 1;
+  const alone = list.length === 1, me = list[0].investors[0].name;
   const prices = (
     <Card title="Market prices" flush action={more("/market", "All prices")}>
       <div className="rows border-t border-line">
@@ -42,7 +42,7 @@ export async function Capital({ viewer, list }: { viewer: Viewer; list: Transact
 
       {open.slice(0, 3).map((a) => (
         <Notice key={a.id} tone={a.severity === "watch" ? "wait" : "risk"} icon="alert" title={`${a.owner}: ${a.title}`} action={<LinkButton href={`/transactions/${a.transactionId}?tab=risks`} second>{a.recommendations.length ? "See the advice" : "See the details"}</LinkButton>}>
-          {a.recommendations.length ? `Prudent has asked ${a.recommendations.at(-1)!.owner} to act.` : `${a.detail} Prudent is preparing a recommendation.`}
+          {a.recommendations.length ? whoActs(a.recommendations, me) : `${a.detail} Prudent is preparing a recommendation.`}
         </Notice>
       ))}
 

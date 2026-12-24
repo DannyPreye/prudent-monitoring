@@ -47,7 +47,7 @@ export function PageHead({ title, sub, back, lead, actions }: { title: React.Rea
             {sub && <div className="mt-1.5 text-soft">{sub}</div>}
           </div>
         </div>
-        {actions && <div className="flex flex-wrap items-start gap-2.5">{actions}</div>}
+        {actions && <div className="actions">{actions}</div>}
       </div>
     </header>
   );

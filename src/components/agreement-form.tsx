@@ -21,7 +21,7 @@ export function AgreementForm({ transactionId, terms, milestones, locked }: Prop
         <Card title="When to raise an alert"><LimitFields d={terms} /></Card>
         <Card title="Why is it changing?"><Field label="Reason" name="reason" hint="Both parties see this in the history, next to the old terms." placeholder="Delivery moved after the rains, agreed on 12 December" /></Card>
         <div className="bar">
-          <div className="min-w-0 flex-1 basis-64"><Say state={state} />{!state.error && <p className="meta">The risk checks run again as soon as you save.</p>}</div>
+          <div className={`min-w-0 flex-1 basis-64 ${state.error ? "" : "max-sm:hidden"}`}><Say state={state} />{!state.error && <p className="meta">The risk checks run again as soon as you save.</p>}</div>
           <Link className="btn second" href={`/transactions/${transactionId}?tab=agreement`}>Cancel</Link>
           <button className="btn" disabled={pending}>{pending ? "Working…" : "Save the change"}</button>
         </div>

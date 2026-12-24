@@ -83,7 +83,7 @@ export default async function Prices({ searchParams }: { searchParams: Promise<{
           </>
         )} />
       <div className="grid gap-5">
-        {markets.map((m) => <CommodityCard key={m.commodity.id} m={m} deals={list.filter((t) => t.commodityId === m.commodity.id)} />)}
+        {markets.map((m) => <CommodityCard key={m.commodity.id} m={m} deals={list.filter((t) => t.commodityId === m.commodity.id && t.outstanding)} />)}
         {!markets.length && <Card><Empty icon="chart" title="No commodities yet" /></Card>}
         {staff && (
           <Card title="Price sources" flush action={<DrawerButton label="Add a commodity" icon="plus" look="second small"><CommodityForm /></DrawerButton>}>

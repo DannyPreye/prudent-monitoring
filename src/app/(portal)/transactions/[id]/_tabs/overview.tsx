@@ -1,6 +1,7 @@
 import { Icon } from "@/components/icons";
 import { MoneyMeter } from "@/components/progress";
 import { ReportLine } from "@/components/report-row";
+import { mainAdvice } from "@/components/risk";
 import { countNote, Stack, StackKey } from "@/components/stack";
 import { TabLink } from "@/components/tabs";
 import { Timeline } from "@/components/timeline";
@@ -17,11 +18,12 @@ const seeAll = (to: string, label: string) => <TabLink to={to} className="link i
 export function OverviewTab({ t, viewer }: { t: TransactionDetail; viewer: Viewer }) {
   const latest = t.reports.find((r) => r.status === "published"), open = t.allAlerts.filter((a) => a.status !== "resolved");
   const short = t.verifiedTonnes == null ? 0 : shortfallPct(t.dueTonnes, t.verifiedTonnes), bad = short > t.shortfallThresholdPct, client = viewer.role !== "prudent", several = t.investors.length > 1, paid = t.repayments[0];
+  const me = viewer.role === "investee" ? t.owner.name : t.investors.find((i) => i.investorId === viewer.orgId)?.name;
   return (
     <>
-      {client && open.map((a) => (
+      {client && open.map((a) => ({ ...a, advice: mainAdvice(a.recommendations, me) })).map((a) => (
         <Notice key={a.id} tone={a.severity === "watch" ? "wait" : "risk"} icon="alert" title={a.title} action={<TabLink to="risks" className="btn second">{a.recommendations.length ? "See the advice" : "See the details"}</TabLink>}>
-          {a.recommendations.length ? <><b>{a.recommendations.at(-1)!.owner}:</b> {a.recommendations.at(-1)!.action}</> : "Prudent is preparing a recommendation."}
+          {a.advice ? <><b>{a.advice.owner}:</b> {a.advice.action}</> : "Prudent is preparing a recommendation."}
         </Notice>
       ))}
       <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
@@ -47,7 +49,7 @@ export function OverviewTab({ t, viewer }: { t: TransactionDetail; viewer: Viewe
         {latest ? (
           <div className="border-t border-line">
             <ReportLine r={asLine(t, latest)} />
-            <p className="prose-width line-clamp-3 px-5 pb-5 text-soft sm:pr-6 sm:pl-[82px]">{latest.findings}</p>
+            <div className="px-5 pb-5 sm:pr-6 sm:pl-[82px]"><p className="prose-width line-clamp-3 text-soft">{latest.findings}</p></div>
           </div>
         ) : <Empty icon="report" title="Nothing published yet">{client ? "Prudent publishes a report after each visit, with the evidence behind it." : "Both parties see a report as soon as you publish it."}</Empty>}
       </Card>

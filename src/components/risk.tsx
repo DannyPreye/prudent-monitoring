@@ -13,6 +13,14 @@ import { Chip, Tile } from "./ui";
 type Alert = Omit<RiskRow, "transactionId" | "ref" | "transaction" | "owner" | "commodity" | "slug"> & Partial<Pick<RiskRow, "transactionId" | "transaction" | "owner">>;
 type Rec = RiskRow["recommendations"][number];
 
+/** The advice that matters most to a reader: their own part, then the other party's, then Prudent's. */
+export const mainAdvice = (recs: Rec[], reader?: string) => recs.findLast((r) => r.owner === reader) ?? recs.findLast((r) => r.owner !== "Prudent") ?? recs.at(-1);
+/** Who has to act on it, in words. */
+export function whoActs(recs: Rec[], reader?: string) {
+  const asked = [...new Set(recs.map((r) => r.owner))].filter((o) => o !== "Prudent").map((o) => (o === reader ? "you" : o));
+  return asked.length ? `Prudent has asked ${asked.join(" and ")} to act.` : "Prudent is acting on it.";
+}
+
 export function Advice({ r, closed }: { r: Rec; closed?: boolean }) {
   const late = !closed && r.dueOn && r.dueOn < today();
   return (
@@ -33,15 +41,17 @@ export function Advice({ r, closed }: { r: Rec; closed?: boolean }) {
 export function RiskItem({ a, staff, parties = [], linked }: { a: Alert; staff: boolean; /** Who can be asked to act. */ parties?: string[]; /** Names the transaction, for lists that mix several. */ linked?: boolean }) {
   const closed = a.status === "resolved";
   return (
-    <article className="px-5 py-5 sm:px-6">
-      <div className="flex gap-4">
+    <article className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 px-5 py-5 sm:gap-x-4 sm:px-6">
         <Tile icon={closed ? "check" : "alert"} tone={closed ? "good" : toneOf(a.severity)} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
             <h3 className="text-[1.0625rem]">{a.title}</h3>
             {closed ? <Chip>Closed</Chip> : <HealthChip is={a.severity} />}
           </div>
           {linked && a.transactionId && <p className="mt-0.5"><Link className="link" href={`/transactions/${a.transactionId}?tab=risks`}>{a.owner}, {a.transaction}</Link></p>}
+        </div>
+        {/* On a phone this runs under the icon too, so the lines stay long enough to read. */}
+        <div className="min-w-0 max-sm:col-span-2 max-sm:mt-1.5 sm:col-start-2">
           <p className="prose-width mt-1.5">{a.detail}</p>
           <p className="meta mt-1.5">{a.kind === "manual" ? "Raised by Prudent" : "Raised automatically"}, {when(a.raisedAt)}{closed && a.resolvedAt ? `. Closed ${day(a.resolvedAt)}` : ""}</p>
           {a.recommendations.length > 0 && <div className="mt-4 grid gap-2">{a.recommendations.map((r) => <Advice key={r.id} r={r} closed={closed} />)}</div>}
@@ -57,7 +67,6 @@ export function RiskItem({ a, staff, parties = [], linked }: { a: Alert; staff: 
             </div>
           )}
         </div>
-      </div>
     </article>
   );
 }

@@ -266,7 +266,8 @@ export async function recordRepayment(db: Db, v: Viewer, raw: unknown) {
     const outstanding = m.principal - paid.reduce((n, p) => n + p.amount, 0);
     if (input.amount > outstanding) throw new Refused(`That is more than the ${naira(outstanding)} still outstanding.`);
     await tx.insert(s.repayments).values({ ...input, recordedBy: v.userId });
-    await log(tx, v, m.transactionId, "repayment.recorded", `Recorded a principal repayment of ${naira(input.amount)}. ${naira(outstanding - input.amount)} is still outstanding`, { data: { investorId: m.investorId } });
+    await log(tx, v, m.transactionId, "repayment.recorded", `Recorded a principal repayment of ${naira(input.amount)}. ${outstanding > input.amount ? `${naira(outstanding - input.amount)} is still outstanding` : "Nothing is outstanding now"}`, { data: { investorId: m.investorId } });
+    await assessRisk(tx, m.transactionId);
     return { transactionId: m.transactionId, outstanding: outstanding - input.amount };
   });
 }
@@ -285,12 +286,12 @@ export async function endMandate(db: Db, v: Viewer, mandateId: string) {
 
 /* ---- Risk ---- */
 type Finding = { key: string; kind: "procurement_shortfall" | "price_drop" | "milestone_overdue"; severity: Severity; title: string; detail: string; measured?: number; threshold?: number };
-async function settle(tx: Tx, transactionId: string, prefix: string, found: Finding | null) {
+async function settle(tx: Tx, transactionId: string, prefix: string, found: Finding | null, why = "back within the agreed limit") {
   const [old] = await tx.select().from(s.alerts).where(eq(s.alerts.dedupeKey, prefix)).for("update");
   if (!found) {
     if (old && old.status !== "resolved") {
       await tx.update(s.alerts).set({ status: "resolved", resolvedAt: new Date() }).where(eq(s.alerts.id, old.id));
-      await log(tx, null, transactionId, "alert.cleared", `Cleared the alert “${old.title}”: back within the agreed limit`);
+      await log(tx, null, transactionId, "alert.cleared", `Cleared the alert “${old.title}”: ${why}`);
     }
     return;
   }
@@ -306,9 +307,20 @@ async function settle(tx: Tx, transactionId: string, prefix: string, found: Find
     await log(tx, null, transactionId, "alert.reopened", `Reopened an alert automatically: ${found.title}`);
   }
 }
+async function owedOn(tx: Tx, transactionId: string) {
+  const [{ lent }] = await tx.select({ lent: sql<string>`coalesce(sum(${s.mandates.principal}),0)` }).from(s.mandates).where(eq(s.mandates.transactionId, transactionId));
+  const [{ paid }] = await tx.select({ paid: sql<string>`coalesce(sum(${s.repayments.amount}),0)` }).from(s.repayments).innerJoin(s.mandates, eq(s.mandates.id, s.repayments.mandateId)).where(eq(s.mandates.transactionId, transactionId));
+  return Number(lent) - Number(paid);
+}
 /** Runs every rule for one transaction. Reads published reports only. */
 export async function assessRisk(tx: Tx, transactionId: string) {
   const t = await lockTransaction(tx, transactionId);
+  const all = await tx.select().from(s.milestones).where(eq(s.milestones.transactionId, t.id));
+  if (!(await owedOn(tx, t.id))) {
+    // Nobody's money is at risk any more. Alerts a person raised stay until a person closes them.
+    for (const key of [`shortfall:${t.id}`, `price:${t.id}`, ...all.map((m) => `milestone:${m.id}`)]) await settle(tx, t.id, key, null, "the contract is fully repaid");
+    return;
+  }
   const [count] = await tx.select().from(s.reports).where(and(eq(s.reports.transactionId, t.id), eq(s.reports.status, "published"), sql`${s.reports.tonnesToDate} is not null`)).orderBy(desc(s.reports.visitedOn), desc(s.reports.publishedAt)).limit(1);
   const due = count?.tonnesDueByVisit ?? t.expectedTonnes;
   const short = count ? procurementRisk(due, count.tonnesToDate!, t.shortfallThresholdPct) : null;
@@ -329,7 +341,6 @@ export async function assessRisk(tx: Tx, transactionId: string) {
   }
   await settle(tx, t.id, `price:${t.id}`, drop);
 
-  const all = await tx.select().from(s.milestones).where(eq(s.milestones.transactionId, t.id));
   const done = new Set((await tx.select({ id: s.reportMilestones.milestoneId }).from(s.reportMilestones).innerJoin(s.reports, eq(s.reports.id, s.reportMilestones.reportId)).where(and(eq(s.reports.transactionId, t.id), eq(s.reports.status, "published")))).map((r) => r.id));
   for (const m of all) {
     const late = m.dueOn < today() && !done.has(m.id);

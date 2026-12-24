@@ -35,7 +35,8 @@ export function MoneyMeter({ t, note }: { t: { principal: number; repaid: number
   return <Meter label="Repaid" value={`${naira(t.repaid)} of ${naira(t.principal)}`} full={t.repaidPct} note={note} />;
 }
 
-export function NextMilestone({ milestones }: { milestones: TransactionSummary["milestones"] }) {
+export function NextMilestone({ t: { milestones, outstanding } }: { t: Pick<TransactionSummary, "milestones" | "outstanding"> }) {
+  if (!outstanding) return <span>Repaid in full. Nothing more is due.</span>;
   const next = milestones.find((m) => !m.done), done = milestones.filter((m) => m.done).length;
   return next ? (
     <span>

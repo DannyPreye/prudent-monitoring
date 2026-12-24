@@ -26,7 +26,7 @@ function stages(r: Report, readers: string): Step[] {
   return [
     { label: "Draft", note: by(r.createdByName, r.createdAt), state: r.status === "draft" ? "now" : "done" },
     { label: "Verified", note: by(r.verifiedByName, r.verifiedAt) ?? "Check it against the evidence", state: r.verifiedAt ? "done" : "next" },
-    { label: "Published", note: by(r.publishedByName, r.publishedAt) ?? `${readers} can see it`, state: r.publishedAt ? "done" : r.status === "verified" ? "now" : "next" },
+    { label: "Published", note: by(r.publishedByName, r.publishedAt) ?? `${readers} will see it`, state: r.publishedAt ? "done" : r.status === "verified" ? "now" : "next" },
   ];
 }
 
@@ -94,7 +94,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
       )}
       {staff && r.status === "verified" && (
         <div className="bar">
-          <p className="meta min-w-0 flex-1 basis-64">Locked. Send it back to draft if something is wrong.</p>
+          <p className="meta min-w-0 flex-1 basis-64 max-sm:hidden">Locked. Send it back to draft if something is wrong.</p>
           <ActionForm action={returnToDraft} submit="Back to draft" look="second" className="contents"><input type="hidden" name="id" value={r.id} /></ActionForm>
           <ActionForm action={publishReport} submit="Publish to both parties" icon="send" className="contents"><input type="hidden" name="id" value={r.id} /></ActionForm>
         </div>

@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { useAddress } from "./address";
 
 export type Tab = { id: string; label: string; count?: number; hot?: boolean };
@@ -13,8 +13,12 @@ export function Tabs({ tabs, children }: { tabs: Tab[]; children: React.ReactNod
     change((p) => { if (id === tabs[0].id) p.delete("tab"); else p.set("tab", id); });
     const top = bar.current?.getBoundingClientRect().top ?? 0;
     if (top < 0) bar.current?.scrollIntoView();
-    document.getElementById(`tab-${id}`)?.scrollIntoView({ block: "nearest", inline: "center" });
   };
+  // On a phone the bar is wider than the screen, so the open section is brought to the middle.
+  useEffect(() => {
+    const b = bar.current, tab = document.getElementById(`tab-${on}`);
+    if (b && tab) b.scrollTo({ left: tab.offsetLeft - b.offsetLeft - (b.clientWidth - tab.offsetWidth) / 2 });
+  }, [on]);
   const move = (e: React.KeyboardEvent) => {
     const at = tabs.findIndex((t) => t.id === on), to = e.key === "ArrowRight" ? at + 1 : e.key === "ArrowLeft" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
     if (to == null) return;

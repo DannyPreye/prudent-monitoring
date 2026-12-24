@@ -27,7 +27,7 @@ async function findJobs(viewer: Viewer, list: TransactionSummary[]): Promise<Job
 
 export async function Desk({ viewer, list }: { viewer: Viewer; list: TransactionSummary[] }) {
   const jobs = await findJobs(viewer, list), out = sum(list, "outstanding");
-  const upcoming = list.flatMap((t) => t.milestones.filter((m) => !m.done).map((m) => ({ m, t }))).sort((a, b) => a.m.dueOn.localeCompare(b.m.dueOn)).slice(0, 5);
+  const upcoming = list.filter((t) => t.outstanding).flatMap((t) => t.milestones.filter((m) => !m.done).map((m) => ({ m, t }))).sort((a, b) => a.m.dueOn.localeCompare(b.m.dueOn)).slice(0, 5);
   const goods = Object.values(Object.groupBy(list, (t) => t.commodity.slug)).map((l) => ({ key: l![0].commodity.slug, label: l![0].commodity.name, sub: plural(l!.length, "transaction"), amount: sum(l!, "outstanding"), hue: hueOf(l![0].commodity.slug) })).sort((a, b) => b.amount - a.amount);
   return (
     <>

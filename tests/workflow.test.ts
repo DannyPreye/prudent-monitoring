@@ -102,6 +102,25 @@ describe("the eight steps", () => {
     const w = await world(), t = await find(w, w.desk, "Alpha Commodities");
     await expect(svc.saveDraft(w.db, w.desk, { transactionId: t.id }, { title: "x", visitedOn: "2026-12-20", location: "x", findings: "x" }, [{ name: "photo.png", bytes: Buffer.from("<script>") }])).rejects.toThrow("not a PDF");
   });
+  it("closes its own alerts once a contract is repaid, and raises no new ones", async () => {
+    const w = await world();
+    const alpha = () => find(w, w.a, "Alpha Commodities");
+    const t = await alpha();
+    const pay = (amount: number, reference: string) => svc.recordRepayment(w.db, w.desk, { mandateId: t.investors[0].id, amount, reference, paidOn: "2026-12-22" });
+    await svc.raiseAlert(w.db, w.desk, t.id, { title: "Licence expires", detail: "At the end of the month", severity: "watch" });
+
+    await pay(79_000_000, "PART");
+    expect((await alpha()).alerts.map((a) => a.kind).sort()).toEqual(["manual", "procurement_shortfall"]);
+
+    await pay(1_000_000, "REST");
+    await w.db.update(s.milestones).set({ dueOn: "2026-12-01" }).where(eq(s.milestones.transactionId, t.id));
+    await svc.assessAll(w.db);
+    expect((await alpha()).alerts.map((a) => a.kind)).toEqual(["manual"]);
+
+    const history = (await getTransaction(w.db, w.alpha, t.id))!.history.map((h) => h.summary);
+    expect(history).toContain("Cleared the alert “Procurement is 20% short”: the contract is fully repaid");
+    expect(history).toContain("Recorded a principal repayment of ₦1m. Nothing is outstanding now");
+  });
   it("raises a price alert only past the agreed drop", async () => {
     const w = await world(), t = await find(w, w.desk, "Alpha Commodities");
     const add = (perTonne: number, d: string) => w.db.insert(s.pricePoints).values({ commodityId: t.commodityId, source: "Test", sourceUrl: "https://x.example", method: "api", price: perTonne, currency: "NGN", unit: "tonne", perTonne, perTonneCurrency: "NGN", asOf: new Date(d) });

@@ -1,16 +1,17 @@
-const nf = (max: number, min = 0) => new Intl.NumberFormat("en-NG", { maximumFractionDigits: max, minimumFractionDigits: min });
+const nf = (max: number) => new Intl.NumberFormat("en-NG", { maximumFractionDigits: max });
+const minus = (n: number) => (n < 0 ? "−" : "");
 
 /** Compact for headlines: ₦130m, ₦1.25bn. */
 export function naira(kobo: number) {
-  const n = kobo / 100, a = Math.abs(n);
-  if (a >= 1e9) return `₦${nf(2).format(n / 1e9)}bn`;
-  if (a >= 1e6) return `₦${nf(2).format(n / 1e6)}m`;
-  return `₦${nf(0).format(n)}`;
+  const n = Math.abs(kobo / 100), sign = minus(kobo);
+  if (n >= 1e9) return `${sign}₦${nf(2).format(n / 1e9)}bn`;
+  if (n >= 1e6) return `${sign}₦${nf(2).format(n / 1e6)}m`;
+  return `${sign}₦${nf(0).format(n)}`;
 }
 export const nairaFull = (kobo: number) => `₦${nf(2).format(kobo / 100)}`;
 /** The space never breaks, so a number stays with its unit. */
 export const tonnesText = (t: number) => `${nf(3).format(t)}\u00A0t`;
-export const pct = (n: number) => `${nf(1).format(n)}%`;
+export const pct = (n: number) => `${minus(n)}${nf(1).format(Math.abs(n))}%`;
 export const money = (n: number, currency: string) =>
   currency === "NGN" ? `₦${nf(0).format(n)}` : currency === "USD" ? `$${nf(2).format(n)}` : currency === "USX" ? `${nf(2).format(n)}¢` : `${nf(2).format(n)} ${currency}`;
 
