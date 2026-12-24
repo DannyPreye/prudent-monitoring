@@ -10,10 +10,9 @@ import { cache } from "react";
 import { getDb } from "@/db";
 import * as schema from "@/db/schema";
 import type { Viewer } from "./access";
+import { siteUrl } from "./site";
 import { MAX_PASSWORD, MIN_PASSWORD } from "@/lib/password";
-
-/** Links are built from configuration, never from the request, so a forged Host header cannot change them. */
-export const siteUrl = () => process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3210");
+import { insidePath } from "@/lib/paths";
 
 const make = () => betterAuth({
   database: drizzleAdapter(getDb(), { provider: "pg", schema }),
@@ -55,7 +54,15 @@ export const currentViewer = cache(async (): Promise<Viewer | null> => {
   return { userId: u.id, name: u.name, role: u.role, orgId: u.orgId ?? null, isAdmin: !!u.isAdmin };
 });
 export async function requireViewer() {
-  return (await currentViewer()) ?? redirect((await currentPerson()) ? "/welcome" : "/login");
+  const v = await currentViewer();
+  if (v) return v;
+  if (await currentPerson()) redirect("/welcome");
+  const asked = insidePath((await headers()).get("x-asked-for"));
+  redirect(asked === "/" ? "/login" : `/login?to=${encodeURIComponent(asked)}`);
+}
+/** For pages about signing in. Anyone who already is goes to their portal instead. */
+export async function onlySignedOut(to = "/") {
+  if (await currentPerson()) redirect(to);
 }
 export async function requirePrudent() {
   const v = await requireViewer();

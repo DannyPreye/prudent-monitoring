@@ -3,18 +3,22 @@ import { isAPIError } from "better-auth/api";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { ZodError } from "zod";
 import { getDb, type Db } from "@/db";
+import { mails } from "@/emails";
 import { recordPrice, refreshMarket } from "@/market/refresh";
 import { NotAllowed, Refused, type Viewer } from "./access";
-import { auth, currentPerson, requireViewer, siteUrl } from "./auth";
+import { auth, currentPerson, requireViewer } from "./auth";
 import { isLockedDemo } from "./demo";
 import { inRed, naira } from "@/lib/format";
+import { insidePath } from "@/lib/paths";
 import * as joining from "./joining";
-import { mailReady, mails, mustConfirm, sendMail, testSender, type Sent } from "./mail";
+import { mailReady, mustConfirm, sendMail, testSender, type Sent } from "./mail";
 import * as people from "./people";
 import * as svc from "./services";
+import { siteUrl } from "./site";
+import { tellAnswer, tellNewBusiness, tellOpened, tellRisks } from "./tell";
 
 export type FormState = { error?: string; fields?: Record<string, string>; done?: string; n?: number; /** A one-time link, shown once. */ link?: string; /** Something just created, so a form can select it. */ made?: { id: string; name: string } };
 type Outcome = Pick<FormState, "done" | "link" | "made"> & { to?: string };
@@ -34,6 +38,8 @@ async function act(run: (db: Db, v: Viewer) => Promise<Outcome>): Promise<FormSt
     console.error(e);
     return { error: "That did not save. Nothing was changed. Please try again.", n: Date.now() };
   }
+  // Any change can raise a risk. Both parties are emailed about new ones once this page has answered.
+  after(() => tellRisks(getDb()));
   revalidatePath("/", "layout");
   if (out.to) redirect(out.to);
   return { done: out.done ?? "Saved.", link: out.link, made: out.made, n: Date.now() };
@@ -60,19 +66,26 @@ export async function signIn(_: FormState, f: FormData): Promise<FormState> {
     console.error(e);
     return { error: "Sign-in is not working right now. Please try again shortly.", n: Date.now() };
   }
-  redirect("/");
+  // Replaces the sign-in page in the browser's history, so Back does not return to it.
+  redirect(insidePath(f.get("to")), RedirectType.replace);
 }
 export async function signOut() {
   await auth().api.signOut({ headers: await headers() });
   redirect("/login");
 }
+/** Signs out and stays on the page, for a link that was sent to somebody else. */
+export async function signOutHere(): Promise<FormState> {
+  await auth().api.signOut({ headers: await headers() });
+  revalidatePath("/", "layout");
+  return {};
+}
 
 /* ---- Accounts ---- */
-const joinLink = (token: string) => `${siteUrl()}/join/${token}`;
+const joinLink = (token: string) => `${siteUrl()}/join/${token}`, forgotLink = () => `${siteUrl()}/forgot`;
 export const invitePerson = async (_: FormState, f: FormData) => act(async (db, v) => {
-  const link = joinLink(await people.invite(db, v, plain(f))), name = s(f, "name").trim(), to = s(f, "email").trim().toLowerCase();
-  const sent = await sendMail(mails.invite(to, name, link));
-  return { link, done: sent === "sent" ? `Emailed to ${to}. You can also copy the link. It works once, for 3 days, and is not shown again.` : `Send this link to ${name} yourself. It works once, for 3 days, and is not shown again.` };
+  const token = await people.invite(db, v, plain(f)), url = joinLink(token), { name, email: to, org, isAdmin } = (await people.readLink(db, token, "join"))!;
+  const sent = await sendMail(mails.invite(to, { name, url, by: v.name, business: org, isAdmin }));
+  return { link: url, done: sent === "sent" ? `Emailed to ${to}. You can also copy the link. It works once, for 3 days, and is not shown again.` : `Send this link to ${name} yourself. It works once, for 3 days, and is not shown again.` };
 });
 export const resetAccess = async (_: FormState, f: FormData) => act(async (db, v) => ({ link: joinLink(await people.resetLink(db, v, s(f, "id"))), done: "Send them this link to choose a new password. It works once, for 1 hour." }));
 export const cancelInvite = async (_: FormState, f: FormData) => act(async (db, v) => { await people.cancelInvite(db, v, s(f, "id")); return { done: "Invitation cancelled." }; });
@@ -90,7 +103,7 @@ export const changePassword = async (_: FormState, f: FormData) => act(async (db
   catch (e) { if (isAPIError(e)) throw new Refused("Your current password is not right."); throw e; }
   await people.endSessions(db, v.userId, now.session.id);
   await attempt.succeeded(); await people.note(db, v.userId, "account.password_changed", `${v.name} changed their password`);
-  after(() => sendMail(mails.changed(now.user.email, v.name)));
+  after(() => sendMail(mails.changed(now.user.email, v.name, forgotLink())));
   return { done: "Password changed. Other devices are signed out." };
 });
 export async function acceptLink(_: FormState, f: FormData): Promise<FormState> {
@@ -99,7 +112,7 @@ export async function acceptLink(_: FormState, f: FormData): Promise<FormState> 
     return explain(e);
   }
   const { email, name } = who;
-  if (who.reset) after(() => sendMail(mails.changed(email, name)));
+  if (who.reset) after(() => sendMail(mails.changed(email, name, forgotLink())));
   await auth().api.signInEmail({ headers: await headers(), body: { email, password: s(f, "password") } });
   redirect("/");
 }
@@ -159,11 +172,15 @@ async function settingUp(step: (db: Db, userId: string) => Promise<unknown>, to:
   revalidatePath("/", "layout"); redirect(to);
 }
 export const chooseSide = async (_: FormState, f: FormData) => settingUp((db, id) => joining.chooseSide(db, id, plain(f)), "/welcome");
-export const saveBusiness = async (_: FormState, f: FormData) => settingUp((db, id) => joining.saveBusiness(db, id, plain(f)), "/welcome");
+export const saveBusiness = async (_: FormState, f: FormData) => settingUp(async (db, id) => {
+  await joining.saveBusiness(db, id, plain(f));
+  after(() => tellNewBusiness(db, id));
+}, "/welcome");
 export const finishWelcome = async () => settingUp((db, id) => joining.finish(db, id), "/");
-export const confirmBusiness = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `${await joining.confirmBusiness(db, v, s(f, "id"))} is confirmed. You can use it in a transaction.` }));
-export const connectBusiness = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `Connected to ${await joining.connectBusiness(db, v, s(f, "id"))}.` }));
-export const declineBusiness = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `${await joining.declineBusiness(db, v, s(f, "id"))} was declined and its accounts switched off.` }));
+const answered = (answer: joining.Answer, done: string) => { after(() => tellAnswer(answer)); return { done }; };
+export const confirmBusiness = async (_: FormState, f: FormData) => act(async (db, v) => { const a = await joining.confirmBusiness(db, v, s(f, "id"), plain(f)); return answered(a, `${a.business} is confirmed. You can use it in a transaction.`); });
+export const connectBusiness = async (_: FormState, f: FormData) => act(async (db, v) => { const a = await joining.connectBusiness(db, v, s(f, "id"), plain(f)); return answered(a, `Connected to ${a.business}.`); });
+export const declineBusiness = async (_: FormState, f: FormData) => act(async (db, v) => { const a = await joining.declineBusiness(db, v, s(f, "id"), plain(f)); return answered(a, `${a.business} was declined and its accounts switched off.`); });
 
 export const createOrganisation = async (_: FormState, f: FormData) => act(async (db, v) => {
   const { id, name } = await svc.createOrganisation(db, v, plain(f));
@@ -178,12 +195,20 @@ const milestonesIn = (f: FormData) => {
   const due = f.getAll("milestoneDue"), id = f.getAll("milestoneId");
   return f.getAll("milestoneTitle").map((title, i) => ({ id: id[i], title, dueOn: due[i] })).filter((m) => m.title || m.dueOn);
 };
-export const createTransaction = async (_: FormState, f: FormData) => act(async (db, v) => ({ to: `/transactions/${(await svc.createTransaction(db, v, { ...plain(f), milestones: milestonesIn(f) })).id}?opened=1` }));
+export const createTransaction = async (_: FormState, f: FormData) => act(async (db, v) => {
+  const { id } = await svc.createTransaction(db, v, { ...plain(f), milestones: milestonesIn(f) });
+  after(() => tellOpened(db, id));
+  return { to: `/transactions/${id}?opened=1` };
+});
 export const changeAgreement = async (_: FormState, f: FormData) => act(async (db, v) => {
   await svc.changeAgreement(db, v, s(f, "transactionId"), { ...plain(f), milestones: milestonesIn(f) });
   return { to: `/transactions/${s(f, "transactionId")}?tab=agreement&changed=1` };
 });
-export const addInvestor = async (_: FormState, f: FormData) => act(async (db, v) => ({ done: `${await svc.addInvestor(db, v, plain(f))} can see this transaction now.` }));
+export const addInvestor = async (_: FormState, f: FormData) => act(async (db, v) => {
+  const name = await svc.addInvestor(db, v, plain(f));
+  after(() => tellOpened(db, s(f, "transactionId"), s(f, "investorId")));
+  return { done: `${name} can see this transaction now.` };
+});
 export const saveDraft = async (_: FormState, f: FormData) => act(async (db, v) => {
   const files = await Promise.all(f.getAll("files").filter((x): x is File => x instanceof File && x.size > 0).map(async (x) => ({ name: x.name, bytes: Buffer.from(await x.arrayBuffer()) })));
   const transactionId = s(f, "transactionId");

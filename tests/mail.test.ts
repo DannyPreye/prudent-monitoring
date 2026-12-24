@@ -2,13 +2,14 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mails, mustConfirm, sendMail } from "@/server/mail";
+import { mails } from "@/emails";
+import { mustConfirm, sendMail } from "@/server/mail";
 
-const mail = mails.verify("bola@farm.example", "Bola", "https://prudent.example/verify/secret-token");
+const mail = mails.verify("bola@farm-mail.ng", "Bola", "https://prudent.example/verify/secret-token");
 type Call = [string, { headers: Record<string, string>; body: string }];
 /** Answers in order, then repeats the last one. */
 const resend = (...answers: ([number, string?] | Error)[]) => {
-  const f = vi.fn(async () => { const a = answers.length > 1 ? answers.shift()! : answers[0]; if (a instanceof Error) throw a; return Response.json({ name: a[1], message: "Refused for bola@farm.example" }, { status: a[0] }); });
+  const f = vi.fn(async () => { const a = answers.length > 1 ? answers.shift()! : answers[0]; if (a instanceof Error) throw a; return Response.json({ name: a[1], message: "Refused for bola@farm-mail.ng" }, { status: a[0] }); });
   vi.stubGlobal("fetch", f); return f;
 };
 const logged: unknown[][] = [];
@@ -22,7 +23,7 @@ describe("sending email", () => {
   it("tries again after a brief failure, without risking two emails", async () => {
     const f = resend([500], new Error("network"), [200]); expect(await sendMail(mail)).toBe("sent"); expect(f).toHaveBeenCalledTimes(3);
     const calls = f.mock.calls as unknown as Call[]; expect(new Set(calls.map(([, o]) => o.headers["Idempotency-Key"])).size).toBe(1);
-    expect(JSON.parse(calls[0][1].body)).toMatchObject({ from: "Prudent Monitoring <no-reply@mail.example>", to: ["bola@farm.example"], subject: "Confirm your email" });
+    expect(JSON.parse(calls[0][1].body)).toMatchObject({ from: "Prudent Monitoring <no-reply@mail.example>", to: ["bola@farm-mail.ng"], subject: "Confirm your email" });
     await sendMail(mail); expect((f.mock.calls as unknown as Call[])[3][1].headers["Idempotency-Key"]).not.toBe(calls[0][1].headers["Idempotency-Key"]);
   });
   it("gives up at once when trying again cannot help", async () => {
@@ -35,7 +36,18 @@ describe("sending email", () => {
   });
   it("keeps links and addresses out of the logs", async () => {
     resend([500]); await sendMail(mail); vi.stubEnv("EMAIL_FROM", "onboarding@resend.dev"); resend([403, "validation_error"]); await sendMail(mail);
-    expect(logged).toHaveLength(2); expect(JSON.stringify(logged)).not.toMatch(/secret-token|bola@/);
+    expect(logged).toHaveLength(2); expect(JSON.stringify(logged)).not.toMatch(/secret-token|bola@|Confirm your email/);
+  });
+  it("never writes to addresses that are only examples", async () => {
+    const f = resend([200]);
+    for (const to of ["desk@prudent.example", "a@example.com", "a@mail.example.org", "a@b.test", "a@localhost"]) expect(await sendMail({ ...mail, to })).toBe("unreachable");
+    expect(f).not.toHaveBeenCalled();
+    for (const to of ["a@contest.ng", "a@example.ng", "a@myexample.com"]) expect(await sendMail({ ...mail, to })).toBe("sent");
+  });
+  it("sends the designed email and a plain-text copy, both with the link", async () => {
+    const f = resend([200]); await sendMail(mail);
+    const { html, text } = JSON.parse((f.mock.calls as unknown as Call[])[0][1].body);
+    expect(html).toContain('href="https://prudent.example/verify/secret-token"'); expect(text).toContain("https://prudent.example/verify/secret-token"); expect(text).not.toMatch(/<[a-z]/);
   });
   it("needs both the key and the sender, and says so", async () => {
     vi.stubEnv("EMAIL_FROM", ""); const f = resend([200]); expect(await sendMail(mail)).toBe("failed"); expect(f).not.toHaveBeenCalled(); expect(JSON.stringify(logged)).toContain("EMAIL_FROM is not");

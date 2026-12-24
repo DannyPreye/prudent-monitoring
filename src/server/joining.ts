@@ -8,6 +8,7 @@ import { ownWords, strength } from "@/lib/password";
 import { assertAdmin, assertPrudent, Refused, type Viewer } from "./access";
 import { limit, note, passwordRule } from "./people";
 
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 const signUpInput = z.object({
   name: z.string().trim().min(1, "Enter your name.").max(120, "That name is too long."),
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email.")),
@@ -63,44 +64,55 @@ export async function finish(db: Db, userId: string) {
 }
 
 /* ---- Prudent's side ---- */
-const waiting = (id: string) => and(eq(s.organisations.id, id), isNull(s.organisations.checkedAt), isNull(s.organisations.declinedAt));
-export async function confirmBusiness(db: Db, v: Viewer, id: string) {
+const checkInput = (needs: string) => z.object({ note: z.string().trim().min(5, needs).max(300, "Use 300 characters or fewer.") });
+const howChecked = checkInput("Say how you checked, in a few words."), whyDeclined = checkInput("Say why, in a few words.");
+/** What Prudent decided about a new business, and who should hear about it. */
+export type Answer = { answer: "confirmed" | "connected" | "declined"; business: string; side: "investor" | "investee"; people: { name: string; email: string }[] };
+
+/** Locks a business that is still waiting, and finds the people in it who have confirmed their email address. */
+async function openCase(tx: Tx, id: string) {
+  const [org] = await tx.select().from(s.organisations).where(and(eq(s.organisations.id, id), isNull(s.organisations.checkedAt), isNull(s.organisations.declinedAt))).for("update");
+  if (!org) throw new Refused("This business was already dealt with.");
+  const [twin] = await tx.select().from(s.organisations).where(and(sql`lower(${s.organisations.name}) = lower(${org.name})`, isNotNull(s.organisations.checkedAt)));
+  const people = await tx.select({ name: s.user.name, email: s.user.email }).from(s.user).where(and(eq(s.user.orgId, id), eq(s.user.emailVerified, true), isNull(s.user.disabledAt)));
+  return { org, twin, people };
+}
+export async function confirmBusiness(db: Db, v: Viewer, id: string, raw: unknown): Promise<Answer> {
   assertPrudent(v);
+  const { note: how } = howChecked.parse(raw);
   return db.transaction(async (tx) => {
-    const [org] = await tx.select().from(s.organisations).where(waiting(id)).for("update");
-    if (!org) throw new Refused("This business was already dealt with.");
-    const [clash] = await tx.select({ id: s.organisations.id }).from(s.organisations).where(and(sql`lower(${s.organisations.name}) = lower(${org.name})`, isNotNull(s.organisations.checkedAt)));
-    if (clash) throw new Refused(`${org.name} already has a confirmed profile.`);
-    await tx.update(s.organisations).set({ checkedAt: new Date() }).where(eq(s.organisations.id, id));
-    await note(tx, v.userId, "account.business_confirmed", `Confirmed ${org.name}`);
-    return org.name;
+    const { org, twin, people } = await openCase(tx, id);
+    if (twin) throw new Refused(`${org.name} already has a confirmed profile.`);
+    await tx.update(s.organisations).set({ checkedAt: new Date(), checkedBy: v.userId, checkNote: how }).where(eq(s.organisations.id, id));
+    await note(tx, v.userId, "account.business_confirmed", `Confirmed ${org.name}: ${how}`);
+    return { answer: "confirmed", business: org.name, side: org.kind, people };
   });
 }
 /** For a colleague who signed up instead of using an invitation. Gives them the existing business's records. */
-export async function connectBusiness(db: Db, v: Viewer, id: string) {
+export async function connectBusiness(db: Db, v: Viewer, id: string, raw: unknown): Promise<Answer> {
   assertAdmin(v);
+  const { note: how } = howChecked.parse(raw);
   return db.transaction(async (tx) => {
-    const [org] = await tx.select().from(s.organisations).where(waiting(id)).for("update");
-    if (!org) throw new Refused("This business was already dealt with.");
-    const [real] = await tx.select().from(s.organisations).where(and(sql`lower(${s.organisations.name}) = lower(${org.name})`, isNotNull(s.organisations.checkedAt)));
+    const { org, twin: real, people } = await openCase(tx, id);
     if (!real) throw new Refused("There is no confirmed business with that name.");
     if (real.kind !== org.kind) throw new Refused(`${real.name} is an ${real.kind}, but they signed up as an ${org.kind}. Decline this one instead.`);
     await tx.update(s.user).set({ orgId: real.id }).where(eq(s.user.orgId, id));
     await tx.update(s.accessLinks).set({ orgId: real.id }).where(and(eq(s.accessLinks.orgId, id), isNull(s.accessLinks.usedAt)));
-    await tx.update(s.organisations).set({ declinedAt: new Date() }).where(eq(s.organisations.id, id));
-    await note(tx, v.userId, "account.business_connected", `Connected ${org.contactName} to ${real.name}`);
-    return real.name;
+    await tx.update(s.organisations).set({ declinedAt: new Date(), checkedBy: v.userId, checkNote: how }).where(eq(s.organisations.id, id));
+    await note(tx, v.userId, "account.business_connected", `Connected ${org.contactName} to ${real.name}: ${how}`);
+    return { answer: "connected", business: real.name, side: real.kind, people };
   });
 }
-export async function declineBusiness(db: Db, v: Viewer, id: string) {
+export async function declineBusiness(db: Db, v: Viewer, id: string, raw: unknown): Promise<Answer> {
   assertAdmin(v);
+  const { note: why } = whyDeclined.parse(raw);
   return db.transaction(async (tx) => {
-    const [org] = await tx.update(s.organisations).set({ declinedAt: new Date() }).where(waiting(id)).returning();
-    if (!org) throw new Refused("This business was already dealt with.");
+    const { org, people } = await openCase(tx, id);
+    await tx.update(s.organisations).set({ declinedAt: new Date(), checkedBy: v.userId, checkNote: why }).where(eq(s.organisations.id, id));
     const off = await tx.update(s.user).set({ disabledAt: new Date() }).where(eq(s.user.orgId, id)).returning({ id: s.user.id });
     for (const u of off) await tx.delete(s.session).where(eq(s.session.userId, u.id));
     await tx.delete(s.accessLinks).where(and(eq(s.accessLinks.orgId, id), isNull(s.accessLinks.usedAt)));
-    await note(tx, v.userId, "account.business_declined", `Declined ${org.name}`);
-    return org.name;
+    await note(tx, v.userId, "account.business_declined", `Declined ${org.name}: ${why}`);
+    return { answer: "declined", business: org.name, side: org.kind, people };
   });
 }

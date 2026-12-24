@@ -1,14 +1,13 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Door } from "@/components/door";
 import { ActionForm, Field } from "@/components/form";
 import { signUp } from "@/server/actions";
-import { currentPerson } from "@/server/auth";
+import { onlySignedOut } from "@/server/auth";
 
 export const metadata = { title: "Create an account" };
 
 export default async function SignUp() {
-  if (await currentPerson()) redirect("/");
+  await onlySignedOut();
   return (
     <Door title="Create your account" intro="For investors and the businesses they finance.">
       <ActionForm action={signUp} submit="Create account" inline wide>

@@ -1,4 +1,5 @@
 import { Brand } from "./brand";
+import { Recheck } from "./recheck";
 import { Stack, StackKey } from "./stack";
 
 const EXAMPLE = { expectedTonnes: 100, verifiedTonnes: 80, dueTonnes: 100 };
@@ -7,6 +8,7 @@ const EXAMPLE = { expectedTonnes: 100, verifiedTonnes: 80, dueTonnes: 100 };
 export function Door({ title, intro, children }: { title: string; intro?: React.ReactNode; children: React.ReactNode }) {
   return (
     <main className="lg:grid lg:min-h-dvh lg:grid-cols-2">
+      <Recheck />
       <section className="flex flex-col bg-white px-5 py-6 sm:px-10 lg:px-14 lg:py-9">
         <Brand note="Trade finance monitoring" />
         <div className="mx-auto my-auto grid w-full max-w-[420px] gap-6 py-10 sm:py-14">

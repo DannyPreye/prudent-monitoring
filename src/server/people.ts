@@ -125,7 +125,7 @@ export async function confirmEmail(db: Db, token: string) {
 }
 const usable = (token: string, ...purposes: ("join" | "reset" | "verify")[]) => and(inArray(s.accessLinks.purpose, purposes), eq(s.accessLinks.tokenHash, hash(token)), isNull(s.accessLinks.usedAt), gt(s.accessLinks.expiresAt, new Date()));
 export async function readLink(db: Db, token: string, ...purposes: ("join" | "reset" | "verify")[]) {
-  const [l] = await db.select({ purpose: s.accessLinks.purpose, email: s.accessLinks.email, name: s.accessLinks.name, org: s.organisations.name }).from(s.accessLinks).leftJoin(s.organisations, eq(s.organisations.id, s.accessLinks.orgId)).where(usable(token, ...(purposes.length ? purposes : (["join", "reset"] as const))));
+  const [l] = await db.select({ purpose: s.accessLinks.purpose, email: s.accessLinks.email, name: s.accessLinks.name, org: s.organisations.name, isAdmin: s.accessLinks.isAdmin }).from(s.accessLinks).leftJoin(s.organisations, eq(s.organisations.id, s.accessLinks.orgId)).where(usable(token, ...(purposes.length ? purposes : (["join", "reset"] as const))));
   return l ?? null;
 }
 export async function accept(db: Db, token: string, raw: unknown) {

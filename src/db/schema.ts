@@ -32,6 +32,9 @@ export const organisations = pgTable("organisations", {
   contactEmail: text("contact_email"),
   /** Empty until Prudent has checked a business that signed itself up. Only checked ones can be used in a transaction. */
   checkedAt: at("checked_at"),
+  /** Who checked it, and how, in their own words. Only Prudent sees this. */
+  checkedBy: text("checked_by").references((): AnyPgColumn => user.id),
+  checkNote: text("check_note"),
   declinedAt: at("declined_at"),
   createdAt: at("created_at").notNull().defaultNow(),
 }, (t) => [uniqueIndex("one_checked_profile_per_name").on(sql`lower(${t.name})`).where(sql`${t.checkedAt} is not null`)]);
@@ -270,6 +273,8 @@ export const alerts = pgTable("alerts", {
   status: alertStatus("status").notNull().default("open"),
   raisedAt: at("raised_at").notNull().defaultNow(),
   resolvedAt: at("resolved_at"),
+  /** Set just before both parties are emailed, so nobody is told twice. */
+  toldAt: at("told_at"),
 }, (t) => [index("alert_tx").on(t.transactionId)]);
 export const recommendations = pgTable("recommendations", {
   id: id(),
@@ -279,6 +284,7 @@ export const recommendations = pgTable("recommendations", {
   dueOn: date("due_on"),
   createdBy: text("created_by").notNull().references(() => user.id),
   createdAt: at("created_at").notNull().defaultNow(),
+  toldAt: at("told_at"),
 }, (t) => [index("rec_alert").on(t.alertId)]);
 
 /* ---- Append-only history ---- */

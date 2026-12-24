@@ -26,6 +26,11 @@ test("an account from invitation to switched off", async ({ page: admin, browser
   await panel(admin).getByRole("button", { name: "Close" }).click();
   const ada = main(admin).getByRole("listitem").filter({ hasText: email });
   await expect(ada.getByText("Invited")).toBeVisible();
+  // Opened by someone who is signed in, it never shows them a sign-in form.
+  await admin.goto(link);
+  await expect(heading(admin)).toContainText("You are signed in as");
+  await expect(admin.getByLabel("Password", { exact: true })).toHaveCount(0);
+  await admin.goBack();
 
   const phone = await (await browser.newContext()).newPage(), laptop = await (await browser.newContext()).newPage();
   await phone.goto(link);
@@ -67,6 +72,9 @@ test("an account from invitation to switched off", async ({ page: admin, browser
   await panel(admin).getByRole("button", { name: "Make the link" }).click();
   const reset = await panel(admin).getByLabel("One-time link").inputValue();
   await panel(admin).getByRole("button", { name: "Close" }).click();
+  await laptop.goto(reset);
+  await laptop.getByRole("button", { name: "Sign out and continue" }).click();
+  await expect(heading(laptop)).toHaveText("Choose a new password");
   await phone.goto(reset);
   await setPassword(phone, third, "Save new password");
   await phone.waitForURL("/");
@@ -105,4 +113,18 @@ test("shared demo accounts cannot be locked, and hide other reviewers", async ({
   await expect(page.getByLabel("Current password", { exact: true })).toHaveCount(0);
   await expect(page.getByText("This device")).toBeVisible();
   await expect(page.getByText(/^Signed in \d/)).toHaveCount(1);
+});
+
+test("a sign-in page left open in another tab catches up", async ({ page, context }) => {
+  // A test browser has no tabs to switch between, so this says "the tab is being looked at again".
+  const lookAgain = () => old.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const old = await context.newPage();
+  await old.goto("/login");
+  await old.getByLabel("Email").fill("half@typed");
+  await Promise.all([old.waitForResponse((r) => r.url().includes("/login") && r.ok()), lookAgain()]);
+  await expect(old.getByLabel("Email")).toHaveValue("half@typed");
+  await as(page, "Investor A");
+  await lookAgain();
+  await expect(old).toHaveURL(/:\d+\/$/);
+  await expect(heading(old)).toContainText("₦130m");
 });

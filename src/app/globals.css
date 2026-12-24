@@ -532,6 +532,12 @@
     border-color: var(--color-green);
     background: var(--color-green);
   }
+  /* The step that is happening now, in the same colour as on the welcome pages. */
+  .time > li[aria-current]::before {
+    border-color: var(--color-sun);
+    background: var(--color-sun);
+    box-shadow: 0 0 0 4px var(--color-amber-wash);
+  }
   .time > li.late::before {
     border-color: var(--color-risk);
     background: var(--color-risk-wash);

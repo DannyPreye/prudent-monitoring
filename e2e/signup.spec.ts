@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { as, fits, heading, mailCount, mailed, main, panel, signIn } from "./helpers";
+import { fits, heading, mailCount, mailed, main, panel, signIn } from "./helpers";
+
+const PRUDENT = "desk@prudent.example";
 
 test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", async ({ page, browser }) => {
   await page.setViewportSize({ width: 360, height: 780 });
@@ -85,7 +87,8 @@ test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", 
     await page.getByRole("button", { name: "Go to my dashboard" }).click();
     await expect(heading(page)).toHaveText("You are signed up");
     await fits(page);
-    for (const path of ["/welcome", "/team", "/businesses"]) {
+    await expect(main(page).getByText(`You will get an email at ${email} when it is done.`)).toBeVisible();
+    for (const path of ["/team", "/businesses"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/$/);
     }
@@ -93,24 +96,48 @@ test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", 
     await expect(page.getByRole("heading", { name: "Soybeans" })).toBeVisible();
   });
 
-  await test.step("Prudent checks the business before it can be used", async () => {
-    const choices = other.getByLabel("Investee", { exact: true }).locator("option", { hasText: farm });
-    await as(other, "Prudent");
+  await test.step("someone signed in is sent to their portal by every page about signing in", async () => {
+    const used = (await mailed(email, "Confirm your email")).url!;
+    for (const path of ["/login", "/signup", "/forgot", "/welcome", used, "/join/not-a-real-link"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/:\d+\/$/);
+      await expect(heading(page)).toHaveText("You are signed up");
+    }
+  });
+
+  await test.step("Prudent is emailed, signs in, lands on the check and does it", async () => {
+    const waiting = await mailed(PRUDENT, `${farm} is waiting for your check`);
+    await other.goto(waiting.url!);
+    await expect(other).toHaveURL(/login/);
+    await other.getByLabel("Email").fill(PRUDENT);
+    await other.getByLabel("Password", { exact: true }).fill(process.env.DEMO_PASSWORD!);
+    await other.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(heading(other)).toHaveText(farm);
+    const check = other.url(), choices = other.getByLabel("Investee", { exact: true }).locator("option", { hasText: farm });
+
     await other.goto("/transactions/new");
     await expect(choices).toHaveCount(0);
     await other.goto("/");
-    const job = main(other).getByRole("listitem").filter({ hasText: farm });
-    await job.getByRole("link").click();
-    await expect(heading(other)).toHaveText(farm);
-    await expect(other.getByText("That email address is confirmed.")).toBeVisible();
+    await main(other).getByRole("listitem").filter({ hasText: farm }).getByRole("link", { name: "Check the business" }).click();
+    await other.waitForURL(check);
+    await expect(other.getByText("The email address works")).toBeVisible();
+    await expect(other.getByRole("link", { name: "Open the CAC register" })).toHaveAttribute("href", /cac\.gov\.ng/);
+    await other.setViewportSize({ width: 360, height: 780 });
+    await fits(other);
+    await other.setViewportSize({ width: 1280, height: 800 });
     await other.getByRole("button", { name: "Decline" }).click();
     await expect(panel(other).getByText("cannot be undone")).toBeVisible();
     await panel(other).getByRole("button", { name: "Close" }).click();
     await other.getByRole("button", { name: "Confirm this business" }).click();
+    await expect(other.getByText("Say how you checked, in a few words.")).toBeVisible();
+    await other.getByLabel("How did you check?").fill("Called the number in the register");
+    await other.getByRole("button", { name: "Confirm this business" }).click();
     await expect(other.getByText(`${farm} is confirmed.`)).toBeVisible();
+    await expect(main(other).getByText("Called the number in the register")).toBeVisible();
     await other.goto("/transactions/new");
     await expect(choices).toHaveCount(1);
-    await page.goto("/");
+
+    await page.goto((await mailed(email, `${farm} is confirmed`)).url!);
     await expect(heading(page)).toHaveText("You are ready to go");
   });
 

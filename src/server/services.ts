@@ -286,6 +286,7 @@ export async function endMandate(db: Db, v: Viewer, mandateId: string) {
 
 /* ---- Risk ---- */
 type Finding = { key: string; kind: "procurement_shortfall" | "price_drop" | "milestone_overdue"; severity: Severity; title: string; detail: string; measured?: number; threshold?: number };
+const LEVELS: Severity[] = ["watch", "high", "critical"];
 async function settle(tx: Tx, transactionId: string, prefix: string, found: Finding | null, why = "back within the agreed limit") {
   const [old] = await tx.select().from(s.alerts).where(eq(s.alerts.dedupeKey, prefix)).for("update");
   if (!found) {
@@ -301,10 +302,11 @@ async function settle(tx: Tx, transactionId: string, prefix: string, found: Find
     await tx.insert(s.alerts).values({ transactionId, dedupeKey: found.key, kind: found.kind, ...values });
     await log(tx, null, transactionId, "alert.raised", `Raised an alert automatically: ${found.title}`);
   } else if (old.status !== "resolved") {
-    await tx.update(s.alerts).set(values).where(eq(s.alerts.id, old.id));
+    // Both parties hear about it again only when it becomes more serious.
+    await tx.update(s.alerts).set({ ...values, ...(LEVELS.indexOf(found.severity) > LEVELS.indexOf(old.severity) && { toldAt: null }) }).where(eq(s.alerts.id, old.id));
   } else if ((found.measured ?? 0) > (old.measuredPct ?? 0)) {
     // Someone closed it and the cause never went away. It only comes back if things got worse.
-    await tx.update(s.alerts).set({ ...values, status: "open", resolvedAt: null, raisedAt: new Date() }).where(eq(s.alerts.id, old.id));
+    await tx.update(s.alerts).set({ ...values, status: "open", resolvedAt: null, raisedAt: new Date(), toldAt: null }).where(eq(s.alerts.id, old.id));
     await log(tx, null, transactionId, "alert.reopened", `Reopened an alert automatically: ${found.title}`);
   }
 }
