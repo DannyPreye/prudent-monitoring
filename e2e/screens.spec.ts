@@ -64,7 +64,7 @@ test("an investor's screens", async ({ page }) => {
 test("an investee's screens", async ({ page }) => {
   await as(page, "Alpha Commodities");
   await visit(page, ["/", "/transactions", "/reports", "/risks", "/market", "/activity", "/account"]);
-  await sections(page, "Alpha Commodities");
+  await sections(page, "Sesame for export, Kano");
   await as(page, "Horizon Trading");
   await check(page);
 });
