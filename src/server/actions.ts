@@ -10,7 +10,7 @@ import { recordPrice, refreshMarket } from "@/market/refresh";
 import { NotAllowed, Refused, type Viewer } from "./access";
 import { auth, currentPerson, requireViewer, siteUrl } from "./auth";
 import { isLockedDemo } from "./demo";
-import { naira } from "@/lib/format";
+import { inRed, naira } from "@/lib/format";
 import * as joining from "./joining";
 import { mailReady, mails, mustConfirm, sendMail, testSender, type Sent } from "./mail";
 import * as people from "./people";
@@ -21,8 +21,8 @@ type Outcome = Pick<FormState, "done" | "link" | "made"> & { to?: string };
 
 /** Each problem goes beside its own field, and one line says how many there are. */
 function marked(e: ZodError): FormState {
-  const fields = Object.fromEntries(e.issues.map((i) => [i.path.join("."), i.message]).reverse()), n = Object.keys(fields).length;
-  return { error: `Check the ${n === 1 ? "answer" : `${n} answers`} marked in red.`, fields, n: Date.now() };
+  const fields = Object.fromEntries(e.issues.map((i) => [i.path.join("."), i.message]).reverse());
+  return { error: inRed(Object.keys(fields).length), fields, n: Date.now() };
 }
 /** Signs in, runs, and turns expected failures into words. Unexpected ones are logged, not shown. */
 async function act(run: (db: Db, v: Viewer) => Promise<Outcome>): Promise<FormState> {
@@ -128,7 +128,7 @@ export async function forgotPassword(_: FormState, f: FormData): Promise<FormSta
 }
 export async function confirmEmail(_: FormState, f: FormData): Promise<FormState> {
   try { await people.confirmEmail(getDb(), s(f, "token")); } catch (e) { return explain(e); }
-  revalidatePath("/", "layout"); redirect("/welcome");
+  revalidatePath("/", "layout"); redirect((await currentPerson()) ? "/welcome" : "/login?confirmed=1");
 }
 export async function resendVerification(): Promise<FormState> {
   const p = await currentPerson();

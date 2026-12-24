@@ -43,7 +43,7 @@ export function OverviewTab({ t, viewer }: { t: TransactionDetail; viewer: Viewe
           ]} />
         </Card>
       </div>
-      <Card title="Timeline" note={`${day(t.startsOn)} to ${day(t.endsOn)}, ${plural(t.milestones.filter((m) => m.done).length, "milestone")} of ${t.milestones.length} confirmed`} className="mt-5"><Timeline startsOn={t.startsOn} endsOn={t.endsOn} milestones={t.milestones} /></Card>
+      <Card title="Timeline" note={`${day(t.startsOn)} to ${day(t.endsOn)}, ${plural(t.milestones.filter((m) => m.done).length, "milestone")} of ${t.milestones.length} confirmed`} className="mt-5"><Timeline t={t} /></Card>
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
       <Card title="Latest published report" flush action={t.reports.length > 0 && seeAll("reports", "All reports")}>
         {latest ? (

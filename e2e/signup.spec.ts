@@ -18,6 +18,7 @@ test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", 
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByText(/Use at least 12/).first()).toBeVisible();
     await pass.fill(first);
+    await expect(page.getByText(/Use at least 12/)).toHaveCount(0);
     await confirm.fill("copper lantern rivet");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByText("The two passwords do not match.").first()).toBeVisible();
@@ -53,6 +54,7 @@ test("sign up, confirm, set up, get checked, sign out, forget, reset, sign in", 
     await other.goto(verify);
     await other.getByRole("button", { name: "Yes, confirm it" }).click();
     await expect(other).toHaveURL(/login/);
+    await expect(other.getByText("Your email is confirmed.")).toBeVisible();
     await other.goto(verify);
     await expect(other.getByText("This link no longer works")).toBeVisible();
   });

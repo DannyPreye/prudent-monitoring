@@ -83,7 +83,7 @@ export function TransactionWizard({ investees, investors, commodities }: { inves
     <>
       <div className="mb-6"><Steps label="Steps to open a transaction" items={STEPS.map((s, i) => ({ label: s.label, state: i < step ? "done" : i === step ? "now" : "next" }))} /></div>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <Problems value={found}>
+        <Problems of={found}>
           <form ref={form} noValidate onSubmit={next} onChange={keep} className="card p-5 sm:p-7">
             <h2 ref={heading} tabIndex={-1} className="mb-5 text-xl tracking-[-0.018em] outline-none">{STEPS[step].title}</h2>
             <fieldset hidden={step !== 0} aria-label={STEPS[0].title}>

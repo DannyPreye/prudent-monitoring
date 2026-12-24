@@ -17,7 +17,7 @@ export default async function Reports() {
       <Card flush>
         {list.length ? (
           <FilterList
-            search="Search by title, business or place"
+            search="Search reports"
             groups={staff ? [{ id: "draft", label: "Drafts" }, { id: "verified", label: "To publish" }, { id: "published", label: "Published" }] : []}
             items={list.map((r) => ({ key: r.id, text: [r.title, r.owner, r.transaction, r.ref, r.commodity, r.location].join(" "), groups: [r.status], node: <ReportLine r={r} /> }))}
           />

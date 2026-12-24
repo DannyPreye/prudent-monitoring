@@ -11,6 +11,8 @@ export function naira(kobo: number) {
 export const nairaFull = (kobo: number) => `₦${nf(2).format(kobo / 100)}`;
 /** The space never breaks, so a number stays with its unit. */
 export const tonnesText = (t: number) => `${nf(3).format(t)}\u00A0t`;
+/** The line under a form that has mistakes in it. */
+export const inRed = (n: number) => `Check the ${n === 1 ? "answer" : `${n} answers`} marked in red.`;
 export const pct = (n: number) => `${minus(n)}${nf(1).format(Math.abs(n))}%`;
 export const money = (n: number, currency: string) =>
   currency === "NGN" ? `₦${nf(0).format(n)}` : currency === "USD" ? `$${nf(2).format(n)}` : currency === "USX" ? `${nf(2).format(n)}¢` : `${nf(2).format(n)} ${currency}`;

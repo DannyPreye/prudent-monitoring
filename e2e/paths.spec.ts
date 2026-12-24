@@ -108,7 +108,9 @@ test("saving a draft twice keeps one copy of each file", async ({ page }) => {
   await expect(page.getByText("Check the 2 answers marked in red.")).toBeVisible();
   await expect(page.getByLabel("Where")).toBeFocused();
   await page.getByLabel("Where").fill("Nasarawa");
+  await expect(page.getByText("Check the answer marked in red.")).toBeVisible();
   await page.getByLabel("Findings").fill("The stockpile has grown.");
+  await expect(page.getByText(/marked in red/)).toHaveCount(0);
   await page.getByLabel("Evidence to add").setInputFiles({ name: "stockpile.pdf", mimeType: "application/pdf", buffer: samplePdf(["stockpile"]) });
   const said = page.getByText("Draft saved."), files = page.getByRole("link", { name: /stockpile\.pdf/ });
   await page.getByRole("button", { name: "Save draft" }).click();

@@ -9,7 +9,7 @@ function sackSize(total: number) {
   for (let ten = 1; ; ten *= 10) for (const s of STEPS) if (total / (s * ten) <= 100) return s * ten;
 }
 
-type Goods = { expectedTonnes: number; verifiedTonnes: number | null; dueTonnes: number };
+type Goods = { expectedTonnes: number; verifiedTonnes: number | null; dueTonnes: number; outstanding?: number };
 /** Turns tonnes into sacks: counted, missing, and still to come. */
 export function sacks({ expectedTonnes, verifiedTonnes, dueTonnes }: Goods) {
   const counted = verifiedTonnes ?? 0, size = sackSize(Math.max(expectedTonnes, counted));
@@ -65,7 +65,7 @@ export function StackKey({ goods }: { goods: Goods }) {
     <ul className="meta flex flex-wrap gap-x-5 gap-y-1.5">
       <li className="flex items-center gap-2">{swatch({ background: "var(--sack-in)" })}Counted</li>
       {missing > 0 && <li className="flex items-center gap-2">{swatch({ background: "var(--hatch)", boxShadow: "inset 0 0 0 1px var(--sack-gap-line)" })}Missing</li>}
-      {full + missing < total && <li className="flex items-center gap-2">{swatch({ background: "var(--sack-due)" })}Still to come</li>}
+      {full + missing < total && <li className="flex items-center gap-2">{swatch({ background: "var(--sack-due)" })}{goods.outstanding === 0 ? "Not counted" : "Still to come"}</li>}
       <li>One sack is {size === 1 ? "1 tonne" : `${size} tonnes`}</li>
     </ul>
   );
@@ -73,7 +73,7 @@ export function StackKey({ goods }: { goods: Goods }) {
 
 /** What the last count means, in words. */
 export function countNote(t: Goods & { countedOn: string | null }) {
-  if (t.verifiedTonnes == null || !t.countedOn) return "No count has been published yet";
+  if (t.verifiedTonnes == null || !t.countedOn) return t.outstanding === 0 ? "No count was published" : "No count has been published yet";
   const short = shortfallPct(t.dueTonnes, t.verifiedTonnes);
   return short ? `${pct(short)} short of what was due on ${day(t.countedOn)}` : `On plan at the count on ${day(t.countedOn)}`;
 }

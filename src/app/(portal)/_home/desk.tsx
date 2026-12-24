@@ -38,10 +38,10 @@ export async function Desk({ viewer, list }: { viewer: Viewer; list: Transaction
             {jobs.length ? (
               <ol className="rows border-t border-line">
                 {jobs.map((j, i) => (
-                  <li key={j.key} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 sm:px-6">
+                  <li key={j.key} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 px-5 py-4 sm:flex sm:items-center sm:px-6">
                     <Tile icon={j.icon} tone={j.tone} />
-                    <div className="min-w-0 flex-1 basis-56"><h3>{j.title}</h3><p className="meta">{j.note}</p></div>
-                    <LinkButton href={j.href} small second={i > 0} className="max-sm:w-full">{j.label}</LinkButton>
+                    <div className="min-w-0 sm:flex-1"><h3>{j.title}</h3><p className="meta">{j.note}</p></div>
+                    <LinkButton href={j.href} small second={i > 0} className="max-sm:col-span-2 max-sm:w-full">{j.label}</LinkButton>
                   </li>
                 ))}
               </ol>

@@ -690,22 +690,32 @@
     gap: 0.65rem;
   }
   @media (max-width: 639px) {
+    /* Only the buttons on the page: a side panel sits next to its button, and keeps its own. */
+    .bar,
+    .actions:has(> :is(.btn, form) ~ :is(.btn, form)) {
+      > .btn,
+      > form,
+      > form > .btn {
+        flex: 1 1 auto;
+      }
+      > .btn,
+      > form > .btn {
+        padding-inline: 0.6rem;
+        font-size: 0.875rem;
+        > svg {
+          display: none;
+        }
+      }
+    }
+    /* No room here for a note, only for a problem. */
+    .bar > div:not(:has(.say)) {
+      display: none;
+    }
     .actions:has(> :is(.btn, form) ~ :is(.btn, form)) {
       flex: 1 1 100%;
-    }
-    .actions:has(> :is(.btn, form) ~ :is(.btn, form)) > :is(.btn, form),
-    .bar > .btn,
-    .bar > form > .btn {
-      flex: 1 1 auto;
-    }
-    .actions:has(> :is(.btn, form) ~ :is(.btn, form)) .btn,
-    .bar .btn {
-      padding-inline: 0.6rem;
-      font-size: 0.875rem;
-    }
-    .actions:has(> :is(.btn, form) ~ :is(.btn, form)) > :is(.btn, form > .btn) > svg,
-    .bar .btn > svg {
-      display: none;
+      > form > .btn {
+        width: 100%;
+      }
     }
   }
 

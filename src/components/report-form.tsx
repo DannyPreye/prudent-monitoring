@@ -29,7 +29,7 @@ export function ReportForm({ transactionId, readers, expected, limit, milestones
   const c = typedNumber(count), d = typedNumber(due), ready = c >= 0 && d > 0;
   const goods = { expectedTonnes: expected, verifiedTonnes: ready ? c : null, dueTonnes: d > 0 ? d : expected }, risk = ready ? procurementRisk(d, c, limit) : null, short = ready ? shortfallPct(d, c) : 0;
   return (
-    <Problems value={state.fields ?? {}}>
+    <Problems of={state.fields}>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="grid gap-5">
           <form id="report" ref={form} noValidate onSubmit={send} className="contents">
@@ -78,7 +78,7 @@ export function ReportForm({ transactionId, readers, expected, limit, milestones
         </Card>
       </div>
       <div className="bar">
-        <div className={`min-w-0 flex-1 basis-64 ${state.error ? "" : "max-sm:hidden"}`}><Say state={state} />{!state.error && <p className="meta">{r ? "Verifying locks the report. Nobody outside Prudent sees it until you publish." : "A draft stays inside Prudent. You check and publish it next."}</p>}</div>
+        <div className="min-w-0 flex-1 basis-64"><Say state={state}><p className="meta">{r ? "Verifying locks the report. Nobody outside Prudent sees it until you publish." : "A draft stays inside Prudent. You check and publish it next."}</p></Say></div>
         <button form="report" className={`btn ${r ? "second" : ""}`} disabled={pending}>{pending ? "Working…" : "Save draft"}</button>
         {r && <button form="report" name="verify" value="1" className="btn" disabled={pending}><Icon name="shield" size={18} />Save and verify</button>}
       </div>

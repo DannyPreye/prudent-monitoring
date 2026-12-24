@@ -18,13 +18,13 @@ export default async function Transactions() {
       <Card flush>
         {list.length ? (
           <FilterList
-            search="Search by business, investor, commodity or reference"
+            search="Search transactions"
             groups={[{ id: "risk", label: "Needs attention" }, { id: "ok", label: "Within limits" }, { id: "repaid", label: "Repaid" }]}
             items={list.map((t) => ({
               key: t.id,
               text: [t.owner.name, t.title, t.ref, t.commodity.name, ...t.investors.map((i) => i.name)].join(" "),
               groups: [t.alerts.length ? "risk" : health(t) === "repaid" ? "repaid" : "ok"],
-              node: <TransactionRow t={t} staff={staff} />,
+              node: <TransactionRow t={t} staff={staff} own={v.role === "investee"} />,
             }))}
           />
         ) : <Empty icon="box" title="No transactions yet" action={open}>{staff ? "Open the first one to start monitoring." : "Prudent opens a record for each contract. Yours will appear here."}</Empty>}

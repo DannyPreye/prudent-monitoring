@@ -49,7 +49,7 @@ export default async function TransactionPage({ params, searchParams }: { params
         back={{ href: "/transactions", label: "All transactions" }}
         lead={<Emblem slug={t.commodity.slug} size={56} />}
         title={t.title}
-        sub={<span className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><span>{t.owner.name}, {t.commodity.name.toLowerCase()}, {t.ref}</span><HealthChip is={health(t)} /></span>}
+        sub={<span className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><span>{t.owner.name}, {t.commodity.name.toLowerCase()}, <span className="whitespace-nowrap">{t.ref}</span></span><HealthChip is={health(t)} /></span>}
         actions={staff && (
           <>
             {owing.length > 0 && <DrawerButton label="Record a repayment" icon="money" look="second" opensOn={{ do: "repayment" }}><RepaymentForm investors={owing.map(({ id, name, outstanding }) => ({ id, name, outstanding }))} /></DrawerButton>}

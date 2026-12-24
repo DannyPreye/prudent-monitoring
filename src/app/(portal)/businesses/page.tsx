@@ -20,7 +20,7 @@ function BusinessRow({ o, deals, outstanding }: { o: Org; deals: number; outstan
         <h3><Link className="cover" href={`/businesses/${o.id}`}>{o.name}</Link></h3>
         <p className="meta">{[o.kind === "investor" ? "Investor" : "Investee", o.sector, o.location].filter(Boolean).join(", ")}</p>
       </div>
-      {o.checkedAt ? <div className="max-sm:flex max-sm:basis-full max-sm:items-baseline max-sm:gap-1.5 max-sm:pl-[60px] sm:text-right"><b className="tabular-nums">{naira(outstanding)}</b><p className="meta">outstanding, {plural(deals, "transaction")}</p></div> : <Chip tone="wait" icon="clock">Signed up {day(o.createdAt)}, to check</Chip>}
+      {o.checkedAt ? <div className="max-sm:basis-full max-sm:pl-[60px] sm:text-right"><b className="tabular-nums">{naira(outstanding)}</b> <p className="meta max-sm:inline">outstanding, {plural(deals, "transaction")}</p></div> : <Chip tone="wait" icon="clock">Signed up {day(o.createdAt)}, to check</Chip>}
     </article>
   );
 }
@@ -35,7 +35,7 @@ export default async function Businesses() {
       <PageHead title="Businesses" sub={waiting ? `${plural(waiting, "new business", "new businesses")} to check.` : "The businesses you monitor and the investors who finance them."} actions={add} />
       <Card flush>
         {orgs.length ? (
-          <FilterList search="Search by name, sector or place" groups={[{ id: "new", label: "To check" }, { id: "investee", label: "Investees" }, { id: "investor", label: "Investors" }]}
+          <FilterList search="Search businesses" groups={[{ id: "new", label: "To check" }, { id: "investee", label: "Investees" }, { id: "investor", label: "Investors" }]}
             items={sorted.map((o) => ({ key: o.id, text: [o.name, o.kind, o.sector, o.location, o.contactName].join(" "), groups: [o.checkedAt ? o.kind : "new"], node: <BusinessRow o={o} {...standing(o, list)} /> }))} />
         ) : <Empty icon="building" title="No businesses yet" action={add}>Add an investee and an investor before you open a transaction.</Empty>}
       </Card>

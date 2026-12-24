@@ -40,7 +40,7 @@ export function PageHead({ title, sub, back, lead, actions }: { title: React.Rea
         </Link>
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-        <div className="flex min-w-0 items-center gap-4">
+        <div className="flex min-w-0 items-start gap-4 sm:items-center">
           {lead}
           <div className="min-w-0">
             <h1>{title}</h1>

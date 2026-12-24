@@ -7,6 +7,7 @@ import { Advice, EarlySign, riskWords } from "@/components/risk";
 import { countNote, Stack, StackKey } from "@/components/stack";
 import { HealthChip } from "@/components/status";
 import { Timeline } from "@/components/timeline";
+import { TransactionRow } from "@/components/transaction";
 import { Card, Empty, Initials, LinkButton } from "@/components/ui";
 import { getDb } from "@/db";
 import { day, naira, plural, tonnesText } from "@/lib/format";
@@ -20,6 +21,7 @@ const sum = (l: TransactionSummary[], k: "principal" | "repaid" | "outstanding")
 export async function Business({ viewer, list }: { viewer: Viewer; list: TransactionSummary[] }) {
   const db = getDb(), [risks, reports, markets] = await Promise.all([listRisks(db, viewer), listReports(db, viewer), listMarkets(db, viewer, list)]);
   const open = risks.filter((r) => r.status !== "resolved"), out = sum(list, "outstanding");
+  const live = list.filter((t) => t.outstanding), settled = list.filter((t) => !t.outstanding);
   const total = { principal: sum(list, "principal"), repaid: sum(list, "repaid"), repaidPct: (sum(list, "repaid") / sum(list, "principal")) * 100 };
   // The next milestone is already at the top of the page.
   const signs = list.flatMap((t) => earlySigns(t, markets.find((m) => m.commodity.id === t.commodityId))).filter((s) => !s.key.startsWith("due:"));
@@ -33,7 +35,7 @@ export async function Business({ viewer, list }: { viewer: Viewer; list: Transac
         </div>
         <div className="grid gap-5">
           <MoneyMeter t={total} />
-          {list.map((t) => <p key={t.id} className="flex items-start gap-2.5"><Icon name="calendar" size={18} className="mt-0.5 text-green" /><NextMilestone t={t} /></p>)}
+          {live.map((t) => <p key={t.id} className="flex items-start gap-2.5"><Icon name="calendar" size={18} className="mt-0.5 text-green" /><NextMilestone t={t} of={live.length > 1 ? t.title : undefined} /></p>)}
           <p className="flex items-start gap-2.5"><Icon name={open.length ? "alert" : "shield"} size={18} className={`mt-0.5 ${open.length ? "text-risk" : "text-green"}`} />{riskWords(open.length)}</p>
         </div>
       </section>
@@ -52,7 +54,7 @@ export async function Business({ viewer, list }: { viewer: Viewer; list: Transac
           ) : <Empty icon="check" title="You are inside every agreed limit">If that changes, you will see what happened and what to do about it.</Empty>}
         </Card>
         <div className="grid gap-5 xl:col-start-1 xl:row-span-2 xl:row-start-1">
-          {list.map((t) => (
+          {live.map((t) => (
             <Card key={t.id}>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Emblem slug={t.commodity.slug} size={48} />
@@ -61,10 +63,11 @@ export async function Business({ viewer, list }: { viewer: Viewer; list: Transac
               </div>
               <div className="mt-6"><Stack goods={t} /></div>
               <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2"><p><b>{tonnesText(t.verifiedTonnes ?? 0)} counted</b> <span className="text-soft">of {tonnesText(t.expectedTonnes)}. {countNote(t)}.</span></p><StackKey goods={t} /></div>
-              <div className="mt-6 border-t border-line pt-6"><Timeline startsOn={t.startsOn} endsOn={t.endsOn} milestones={t.milestones} /></div>
+              <div className="mt-6 border-t border-line pt-6"><Timeline t={t} /></div>
               <div className="mt-6"><LinkButton href={`/transactions/${t.id}`} second>Open the full record <Icon name="right" size={16} /></LinkButton></div>
             </Card>
           ))}
+          {settled.length > 0 && <Card title="Paid back in full" flush><div className="rows border-t border-line">{settled.map((t) => <TransactionRow key={t.id} t={t} own />)}</div></Card>}
           <Card title="Reports about your business" flush action={reports.length > 0 && <Link className="link inline-flex items-center gap-1" href="/reports">All reports <Icon name="right" size={16} /></Link>}>
             {reports.length ? <div className="rows border-t border-line">{reports.slice(0, 3).map((r) => <ReportLine key={r.id} r={r} />)}</div> : <Empty icon="report" title="No reports yet">Prudent visits, checks and writes them. You will see each one here once it is published.</Empty>}
           </Card>

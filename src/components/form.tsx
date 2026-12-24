@@ -1,5 +1,6 @@
 "use client";
 import { createContext, startTransition, useActionState, useContext, useEffect, useId, useRef, useState } from "react";
+import { inRed } from "@/lib/format";
 import type { FormState } from "@/server/actions";
 import { echo as echoOf, grouped, type Amount } from "./amounts";
 import { CopyLink } from "./copy-link";
@@ -9,8 +10,21 @@ import { StrengthMeter } from "./strength";
 import { toast } from "./toaster";
 
 export type Action = (s: FormState, f: FormData) => Promise<FormState>;
-/** What is wrong with each field, by name, so every field can show its own problem. */
-export const Problems = createContext<Record<string, string>>({});
+type Found = Record<string, string>;
+const NONE: Found = {};
+const Left = createContext<{ left: Found; started: boolean; fixed: (name: string) => void }>({ left: NONE, started: false, fixed: () => {} });
+
+/** What is wrong with each answer, by name. Every field shows its own problem until that answer is edited. */
+export function Problems({ of = NONE, children }: { of?: Found; children: React.ReactNode }) {
+  const [edited, setEdited] = useState({ of, names: [] as string[] }), names = edited.of === of ? edited.names : [];
+  const left = Object.fromEntries(Object.entries(of).filter(([name]) => !names.includes(name)));
+  return <Left value={{ left, started: names.length > 0, fixed: (name) => setEdited({ of, names: [...names, name] }) }}>{children}</Left>;
+}
+/** One field's problem, and what to call when its answer is edited. */
+function useProblem(name: string) {
+  const { left, fixed } = useContext(Left), bad = left[name];
+  return [bad, () => { if (bad) fixed(name); }] as const;
+}
 
 /** Sends a form without losing what was typed, then says what happened. */
 export function useSend(action: Action, { form, reset, inline, onDone }: { form: React.RefObject<HTMLFormElement | null>; reset?: boolean; inline?: boolean; onDone?: (s: FormState) => void }) {
@@ -46,10 +60,14 @@ export function useSend(action: Action, { form, reset, inline, onDone }: { form:
   return { state, send, pending };
 }
 
-export function Say({ state, inline }: { state: FormState; inline?: boolean }) {
+/** Says how it went. With nothing wrong, it shows what is inside it. */
+export function Say({ state, inline, children }: { state: FormState; inline?: boolean; children?: React.ReactNode }) {
+  const { left, started } = useContext(Left), n = Object.keys(left).length;
+  const error = state.fields && started ? n > 0 && inRed(n) : state.error;
   return (
     <>
-      {state.error && <p role="alert" tabIndex={-1} className="say bad"><Icon name="alert" size={18} className="mt-0.5" />{state.error}</p>}
+      {/* It counts down while answers are corrected, without interrupting a screen reader each time. */}
+      {error ? <p role={started ? undefined : "alert"} tabIndex={-1} className="say bad"><Icon name="alert" size={18} className="mt-0.5" />{error}</p> : children}
       {state.done && (inline || state.link) && <p role="status" className="say"><Icon name="check" size={18} className="mt-0.5" />{state.done}</p>}
       {state.link && <CopyLink url={state.link} />}
     </>
@@ -74,7 +92,7 @@ type FormProps = {
 export function ActionForm({ action, submit, icon, look = "", reset, inline, wide, className = "form", onDone, children }: FormProps) {
   const form = useRef<HTMLFormElement>(null), { state, send, pending } = useSend(action, { form, reset, inline, onDone });
   return (
-    <Problems value={state.fields ?? {}}>
+    <Problems of={state.fields}>
       <form ref={form} className={className} noValidate onSubmit={send}>
         {children}
         <Say state={state} inline={inline} />
@@ -89,9 +107,9 @@ export function ActionForm({ action, submit, icon, look = "", reset, inline, wid
 
 /** A set of radio buttons, with its problem shown like any other field. */
 export function Choices({ label, name, children }: { label: string; name: string; children: React.ReactNode }) {
-  const bad = useContext(Problems)[name], note = useId();
+  const [bad, fixed] = useProblem(name), note = useId();
   return (
-    <fieldset role="radiogroup" aria-label={label} aria-invalid={bad ? true : undefined} aria-describedby={bad ? note : undefined} tabIndex={bad ? -1 : undefined} className="field !gap-3 outline-none">
+    <fieldset role="radiogroup" onChange={fixed} aria-label={label} aria-invalid={bad ? true : undefined} aria-describedby={bad ? note : undefined} tabIndex={bad ? -1 : undefined} className="field !gap-3 outline-none">
       {children}
       {bad && <span id={note} className="bad">{bad}</span>}
     </fieldset>
@@ -115,7 +133,7 @@ type FieldProps = {
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "children">;
 
 export function Field({ label, name, hint, problem, meter, amount, wide, as: Tag = "input", children, onChange, onBlur, ...rest }: FieldProps) {
-  const bad = useContext(Problems)[problem ?? name], id = useId(), note = `${id}-note`, secret = rest.type === "password";
+  const [bad, fixed] = useProblem(problem ?? name), id = useId(), note = `${id}-note`, secret = rest.type === "password";
   const [shown, setShown] = useState(false), [typed, setTyped] = useState(String(rest.value ?? rest.defaultValue ?? ""));
   const Any = Tag as React.ElementType, echo = amount && echoOf[amount](rest.value !== undefined ? String(rest.value) : typed), help = echo ?? hint;
   const control = (
@@ -124,9 +142,9 @@ export function Field({ label, name, hint, problem, meter, amount, wide, as: Tag
       name={name}
       className="box"
       aria-invalid={bad ? true : undefined}
-      aria-describedby={[bad || help ? note : "", meter ? `${id}-meter` : ""].filter(Boolean).join(" ") || undefined}
+      aria-describedby={[bad || help ? note : "", meter && !bad ? `${id}-meter` : ""].filter(Boolean).join(" ") || undefined}
       {...rest}
-      onChange={(e: React.ChangeEvent<HTMLInputElement>) => { if (amount) setTyped(e.target.value); onChange?.(e); }}
+      onChange={(e: React.ChangeEvent<HTMLInputElement>) => { fixed(); if (amount) setTyped(e.target.value); onChange?.(e); }}
       onBlur={(e: React.FocusEvent<HTMLInputElement>) => { if (amount && rest.value === undefined) e.target.value = grouped(e.target.value); onBlur?.(e); }}
       {...(secret ? { type: shown ? "text" : "password", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})}
     >
@@ -145,7 +163,7 @@ export function Field({ label, name, hint, problem, meter, amount, wide, as: Tag
         </div>
       ) : control}
       {bad ? <span id={note} className="bad">{bad}</span> : help ? <span id={note} className="hint">{help}</span> : null}
-      {meter && <StrengthMeter inputId={id} noteId={`${id}-meter`} />}
+      {meter && <StrengthMeter inputId={id} noteId={`${id}-meter`} quiet={!!bad} />}
     </div>
   );
 }

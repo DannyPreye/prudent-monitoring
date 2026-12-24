@@ -1,11 +1,12 @@
 import { day, dayShort, daysTo, inDays, plural, today } from "@/lib/format";
+import type { TransactionSummary } from "@/server/read";
 import { Icon } from "./icons";
 
-type Step = { id: string; title: string; on: string; state: "done" | "late" | "next" | "later" | "edge" };
-const standing = (s: Step) => (s.state === "done" ? "Confirmed" : s.state === "late" ? `Overdue by ${plural(-daysTo(s.on), "day")}` : `Due ${inDays(s.on)}`);
+type Step = { id: string; title: string; on: string; state: "done" | "late" | "next" | "later" | "skipped" | "edge" };
+const standing = (s: Step) => (s.state === "done" ? "Confirmed" : s.state === "skipped" ? "Not in any report" : s.state === "late" ? `Overdue by ${plural(-daysTo(s.on), "day")}` : `Due ${inDays(s.on)}`);
 
 function Marker({ state }: { state: Step["state"] }) {
-  const look = { done: "bg-green text-white", late: "bg-risk-wash text-risk ring-2 ring-risk ring-inset", next: "bg-white ring-[2.5px] ring-green ring-inset", later: "bg-white ring-2 ring-line-strong ring-inset", edge: "bg-line-strong" }[state];
+  const look = { done: "bg-green text-white", late: "bg-risk-wash text-risk ring-2 ring-risk ring-inset", next: "bg-white ring-[2.5px] ring-green ring-inset", later: "bg-white ring-2 ring-line-strong ring-inset", skipped: "bg-white ring-2 ring-line-strong ring-inset", edge: "bg-line-strong" }[state];
   return (
     <span className={`relative z-[1] grid shrink-0 place-items-center rounded-full ${state === "edge" ? "mx-[5px] size-3" : "size-[22px]"} ${look}`} aria-hidden>
       {state === "done" && <Icon name="check" size={13} />}
@@ -15,11 +16,11 @@ function Marker({ state }: { state: Step["state"] }) {
 }
 
 /** From the first day to the last, with today marked, so it is clear whether goods and money are keeping up with time. */
-export function Timeline({ startsOn, endsOn, milestones }: { startsOn: string; endsOn: string; milestones: { id: string; title: string; dueOn: string; done: boolean }[] }) {
+export function Timeline({ t: { startsOn, endsOn, milestones, outstanding } }: { t: Pick<TransactionSummary, "startsOn" | "endsOn" | "milestones" | "outstanding"> }) {
   const now = today(), next = milestones.find((m) => !m.done)?.id;
   const steps: Step[] = [
     { id: "start", title: "Started", on: startsOn, state: "edge" },
-    ...milestones.map((m) => ({ id: m.id, title: m.title, on: m.dueOn, state: m.done ? ("done" as const) : m.dueOn < now ? ("late" as const) : m.id === next ? ("next" as const) : ("later" as const) })),
+    ...milestones.map((m) => ({ id: m.id, title: m.title, on: m.dueOn, state: m.done ? ("done" as const) : !outstanding ? ("skipped" as const) : m.dueOn < now ? ("late" as const) : m.id === next ? ("next" as const) : ("later" as const) })),
   ];
   if (steps.at(-1)!.on < endsOn) steps.push({ id: "end", title: "Ends", on: endsOn, state: "edge" });
   if (startsOn > now) steps[0].title = "Starts";
