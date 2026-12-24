@@ -19,6 +19,11 @@ async function check(page: Page) {
     await fits(page);
   }
 }
+/** A form that says how many answers are wrong has to show exactly those. */
+async function marksEveryProblem(page: Page) {
+  const says = await page.getByText(/^Check the (answer|\d+ answers) marked in red\.$/).innerText();
+  await expect(page.locator(".field .bad:visible")).toHaveCount(Number(says.match(/\d+/)?.[0] ?? 1));
+}
 const visit = async (page: Page, paths: string[]) => {
   for (const path of paths) {
     await page.goto(path);
@@ -40,6 +45,7 @@ test("screens before signing in", async ({ page }) => {
   await page.goto("/signup");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Enter your name.")).toBeVisible();
+  await marksEveryProblem(page);
   await check(page);
 });
 
@@ -84,13 +90,27 @@ test("Prudent's forms and side panels", async ({ page }) => {
   await visit(page, [`${record}/edit`, `${record}/reports/new`]);
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Give the report a title.")).toBeVisible();
+  await marksEveryProblem(page);
   await check(page);
 
-  for (const [path, button] of [[record, "Record a repayment"], [`${record}?tab=risks`, "Recommend an action"], [`${record}?tab=risks`, "Raise an alert"], [`${record}?tab=money`, "Add an investor"], ["/market", "Enter a price"], ["/market", "Add a commodity"], ["/businesses", "Add a business"], ["/team", "Invite a colleague"]]) {
+  const panels = [
+    [record, "Record a repayment", "Record repayment"],
+    [`${record}?tab=risks`, "Recommend an action", "Share with both parties"],
+    [`${record}?tab=risks`, "Raise an alert", "Raise the alert"],
+    [`${record}?tab=money`, "Add an investor", "Add this investor"],
+    ["/market", "Enter a price", "Save price"],
+    ["/market", "Add a commodity", "Add this commodity"],
+    ["/businesses", "Add a business", "Add this business"],
+    ["/team", "Invite a colleague", "Make the invitation"],
+  ];
+  for (const [path, button, save] of panels) {
     await page.setViewportSize(PHONE);
     await page.goto(path);
     await page.getByRole("button", { name: button }).locator("visible=true").first().click();
     await expect(panel(page)).toBeVisible();
+    await accessible(page);
+    await panel(page).getByRole("button", { name: save }).click();
+    await marksEveryProblem(page);
     await accessible(page);
     await fits(page);
   }
@@ -98,6 +118,7 @@ test("Prudent's forms and side panels", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto("/transactions/new");
   await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator(".field .bad:visible")).toHaveCount(4);
   await check(page);
   await page.getByLabel("Investee", { exact: true }).selectOption({ label: "Alpha Commodities" });
   await page.getByLabel("Investor", { exact: true }).selectOption({ label: "Investor B" });

@@ -47,7 +47,7 @@ export function Menu({ groups, records, recordsLabel }: { groups: MenuGroup[]; r
               <Emblem slug={r.slug} size={30} />
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="line-clamp-2">{r.label}</span>
-                <span className="block truncate text-[0.8125rem] font-[450] text-rail-faint">{r.sub}</span>
+                <span className="rail-note truncate">{r.sub}</span>
               </span>
               <Loading />
               {r.alert && <span className="size-2 shrink-0 rounded-full bg-coral"><span className="sr-only">Has an alert</span></span>}

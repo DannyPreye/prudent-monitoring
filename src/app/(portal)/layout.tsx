@@ -60,7 +60,7 @@ export default async function PortalLayout({ children }: { children: React.React
             <Initials name={v.name} size={34} />
             <span className="min-w-0 leading-tight">
               <span className="line-clamp-2 text-white">{v.name}</span>
-              <span className="block text-[0.8125rem] font-[450] text-rail-faint">Your account</span>
+              <span className="rail-note">Your account</span>
             </span>
           </Link>
           <form action={signOut}>

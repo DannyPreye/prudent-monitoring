@@ -355,6 +355,9 @@
   .tick:hover {
     border-color: var(--color-edge);
   }
+  [aria-invalid="true"] .tick {
+    border-color: var(--color-risk);
+  }
   .tick:has(:checked) {
     border-color: var(--color-green);
     background: var(--color-wash);
@@ -568,6 +571,16 @@
   }
   .rail-link[aria-current] > svg {
     color: var(--color-mint);
+  }
+  /* The small second line. Lighter on the open page, so it stays readable. */
+  .rail-note {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 450;
+    color: var(--color-rail-faint);
+  }
+  .rail-link[aria-current] .rail-note {
+    color: var(--color-rail-text);
   }
   @media (min-width: 1024px) {
     .shell {

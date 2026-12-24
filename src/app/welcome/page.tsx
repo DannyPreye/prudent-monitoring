@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Brand } from "@/components/brand";
-import { ActionForm, Field } from "@/components/form";
+import { ActionForm, Choices, Field } from "@/components/form";
 import { Icon, type IconName } from "@/components/icons";
 import { Stack, StackKey } from "@/components/stack";
 import { Steps } from "@/components/steps";
@@ -54,14 +54,16 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
           )}
           {step === 1 && (
             <ActionForm key="side" action={chooseSide} submit="Continue" inline>
-              <fieldset aria-label="What you do" className="grid gap-3 sm:grid-cols-2">
-                {SIDES.map((s) => (
-                  <label key={s.value} className="tick !p-5">
-                    <input type="radio" name="side" value={s.value} defaultChecked={p.joiningAs === s.value} />
-                    <span className="grid gap-1.5"><Icon name={s.icon} size={26} className="text-green" /><b className="text-[1.0625rem]">{s.title}</b><span className="text-soft">{s.note}</span></span>
-                  </label>
-                ))}
-              </fieldset>
+              <Choices label="What you do" name="side">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {SIDES.map((s) => (
+                    <label key={s.value} className="tick !p-5">
+                      <input type="radio" name="side" value={s.value} defaultChecked={p.joiningAs === s.value} />
+                      <span className="grid gap-1.5"><Icon name={s.icon} size={26} className="text-green" /><b className="text-[1.0625rem]">{s.title}</b><span className="text-soft">{s.note}</span></span>
+                    </label>
+                  ))}
+                </div>
+              </Choices>
             </ActionForm>
           )}
           {step === 2 && (

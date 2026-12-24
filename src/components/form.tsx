@@ -87,6 +87,17 @@ export function ActionForm({ action, submit, icon, look = "", reset, inline, wid
   );
 }
 
+/** A set of radio buttons, with its problem shown like any other field. */
+export function Choices({ label, name, children }: { label: string; name: string; children: React.ReactNode }) {
+  const bad = useContext(Problems)[name], note = useId();
+  return (
+    <fieldset role="radiogroup" aria-label={label} aria-invalid={bad ? true : undefined} aria-describedby={bad ? note : undefined} tabIndex={bad ? -1 : undefined} className="field !gap-3 outline-none">
+      {children}
+      {bad && <span id={note} className="bad">{bad}</span>}
+    </fieldset>
+  );
+}
+
 type FieldProps = {
   label: string;
   name: string;

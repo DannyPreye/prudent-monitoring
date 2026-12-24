@@ -79,7 +79,7 @@ describe("the eight steps", () => {
     const draft = { title: "Count", visitedOn: "2026-12-20", location: "Kaduna", findings: "Counted.", tonnesToDate: "40", milestoneIds: [] };
     const id = await svc.saveDraft(w.db, w.desk, { transactionId: t.id }, draft);
     const seen = async () => (await getTransaction(w.db, w.b, t.id))!;
-    await expect(svc.publishReport(w.db, w.desk, id)).rejects.toThrow("Verify"); await expect(svc.verifyReport(w.db, w.desk, id)).rejects.toThrow("evidence");
+    await expect(svc.publishReport(w.db, w.desk, id)).rejects.toThrow("Verify"); await expect(svc.verifyReport(w.db, w.desk, id)).rejects.toThrow("Add at least one file");
     await svc.saveDraft(w.db, w.desk, { transactionId: t.id, reportId: id }, draft, pdf);
     await svc.verifyReport(w.db, w.desk, id);
     expect(await seen()).toMatchObject({ verifiedTonnes: null, alerts: [], reports: [] });
@@ -115,7 +115,7 @@ describe("managing a record after it is opened", () => {
   const terms = async () => { const t = (await getTransaction(w.db, w.desk, (await find(w, w.desk, "Alpha Commodities")).id))!; const { title, activity, startsOn, endsOn, expectedTonnes, buyPerTonne, sellPerTonne, shortfallThresholdPct, priceDropThresholdPct } = t; return { t, now: { title, activity, startsOn, endsOn, expectedTonnes, buyPerTonne: buyPerTonne! / 100, sellPerTonne: sellPerTonne! / 100, shortfallThresholdPct, priceDropThresholdPct, milestones: t.milestones.map(({ id, title, dueOn }) => ({ id, title, dueOn })) } }; };
   it("changes the agreement, says why to both parties and checks the risks again", async () => {
     const { t, now } = await terms();
-    await expect(svc.changeAgreement(w.db, w.desk, t.id, now)).rejects.toThrow("Reason"); await expect(svc.changeAgreement(w.db, w.desk, t.id, { ...now, reason: "x" })).rejects.toThrow("Nothing is different");
+    await expect(svc.changeAgreement(w.db, w.desk, t.id, now)).rejects.toThrow("Say why the agreement is changing."); await expect(svc.changeAgreement(w.db, w.desk, t.id, { ...now, reason: "x" })).rejects.toThrow("Nothing is different");
     await expect(svc.changeAgreement(w.db, w.desk, t.id, { ...now, reason: "x", milestones: now.milestones.slice(1) })).rejects.toThrow("part of a report");
     await svc.changeAgreement(w.db, w.desk, t.id, { ...now, shortfallThresholdPct: 25, milestones: [...now.milestones.slice(0, 3), { title: "Export permit issued", dueOn: "2027-02-01" }], reason: "Both parties signed a side letter" });
     for (const v of [w.a, w.alpha]) {
