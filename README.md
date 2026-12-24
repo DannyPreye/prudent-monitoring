@@ -2,7 +2,10 @@
 
 Independent monitoring of financed trade. Prudent counts what an investee has actually done, compares it with what was agreed, and shows both sides the gap.
 
-One idea runs through the interface: **the box is what was agreed, solid is what Prudent has verified, hatching is what is missing.**
+One picture runs through the app and its emails: **a stack of sacks is the volume agreed. Solid sacks are what Prudent has counted, hatched ones are missing, and pale ones are still to come.**
+
+- [How to test it](docs/how-to-test.md): the three portals, the sample accounts, and how Prudent approves a new business
+- [Technical document](docs/technical-document.md): architecture, data sources, decisions and limits
 
 ## Run it
 
@@ -23,7 +26,18 @@ With `DATABASE_URL` in `.env.local`, everything you run locally uses that databa
 
 ### Checks
 
-`pnpm typecheck`, `pnpm test`, and `pnpm build && pnpm test:e2e` (first run `pnpm exec playwright install chromium`, or set `E2E_BROWSER` to an installed browser). Browser tests ignore `DATABASE_URL`. To run them against Neon, set `E2E_DATABASE_URL` and `E2E_DATABASE_URL_UNPOOLED` to a throwaway branch.
+`pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build && pnpm test:e2e` (first run `pnpm exec playwright install chromium`, or set `E2E_BROWSER` to an installed browser). `pnpm format` tidies the code. Browser tests ignore `DATABASE_URL`. To run them against Neon, set `E2E_DATABASE_URL` and `E2E_DATABASE_URL_UNPOOLED` to a throwaway branch.
+
+| Browser test       | What it covers                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| `brief.spec.ts`    | Every requirement in the assessment, in its order                                     |
+| `workflow.spec.ts` | The eight steps through all three portals, and that signed-out visitors reach nothing |
+| `signup.spec.ts`   | Signing up, Prudent's check, the first transaction, and forgotten passwords           |
+| `accounts.spec.ts` | Invitations, switching someone off, password guessing, and the shared sample accounts |
+| `paths.spec.ts`    | Every job on Prudent's home page, links, amended reports and changed agreements       |
+| `screens.spec.ts`  | Every screen at 360px and 1280px, with contrast and accessibility checks              |
+
+To build a second copy while one is running, set `NEXT_DIST_DIR` to another folder for both the build and the start.
 
 ## Accounts
 
@@ -35,18 +49,20 @@ All use `DEMO_PASSWORD`. Sign in with the email and password; there is no other 
 | team@investor-a.example, team@investor-b.example                      | Investors |
 | office@alpha.example, office@horizon.example, office@meridian.example | Investees |
 
-The sample Prudent account is an admin, so reviewers can check new businesses and invite people. The six sample accounts are shared, so they cannot be switched off or have their passwords changed. Set `LOCK_DEMO_ACCOUNTS=0` to retire them.
+The sample Prudent account is an admin, so reviewers can check new businesses and invite people. The six sample accounts are shared, so they cannot be switched off or have their passwords changed. While they are on, someone waiting for approval is also told how to do Prudent's part with the sample login. Set `LOCK_DEMO_ACCOUNTS=0` to retire both.
 
 ### How accounts work
 
 - **Sign up:** create an account, confirm the email, choose investor or investee, add the business, then see how to read the dashboard. Each step is saved. No dashboard page opens until the last one is done.
-- **Nobody can sign up as Prudent or into an existing business.** A new business sees no records and cannot be used in a transaction until Prudent confirms it. If the name matches an existing one, Prudent is warned and the person signing up is not told.
+- **Nobody can sign up as Prudent or into an existing business.** A new business sees no records and cannot be used in a transaction until Prudent confirms it, on Home or under Businesses, with a note of how it was checked. Prudent's admins are emailed when someone signs up, and the person is emailed the answer. If the name matches an existing one, Prudent is warned and the person signing up is not told.
 - **Invitations:** an admin can invite someone straight into a business or the Prudent team. Role and business come from the invitation, never from the form.
 - **Forgot password:** emails a link that works once, for 1 hour. The answer is the same whether or not the account exists. Sign-up does say when an email is already used.
 - **Links:** only a hash is stored. **Sessions** last 12 hours and extend while in use. A new password or a switched-off account ends them at once.
 - **Limits:** five wrong passwords for one email from one address pauses sign-in for 15 minutes. Sign-ups and emails are limited too. Counts live in the database, so they hold across servers.
 
 ### Email
+
+Every email is a React Email template in `src/emails`, with a plain-text version and no images to load. `pnpm run mail preview` writes them all to `.mail/index.html`. People are emailed about their account, a business being checked, a transaction opening, and each new risk or recommendation.
 
 Set `RESEND_API_KEY` and `EMAIL_FROM` to send through Resend. `pnpm run mail you@example.com` sends a test and says what happened. A send that fails briefly is tried again, never twice to the same person. The sign-up page only says "sent" when Resend accepted the email.
 
@@ -65,6 +81,8 @@ Next.js (App Router), TypeScript, Postgres with Drizzle, Better Auth, Zod, Tailw
 | `src/server/access.ts`   | The one rule for who may see a transaction                       |
 | `src/server/services.ts` | Every change, each in a database transaction with an audit entry |
 | `src/server/read.ts`     | Every read, always filtered by the viewer                        |
+| `src/server/tell.ts`     | Who is emailed when something changes                            |
+| `src/emails/`            | The email templates                                              |
 | `src/market/`            | Price sources and the daily refresh                              |
 
 ### Decisions worth knowing
@@ -74,6 +92,8 @@ Next.js (App Router), TypeScript, Postgres with Drizzle, Better Auth, Zod, Tailw
 - **Published means locked.** Reports go draft, verified, published. Metrics and alerts read published reports only. A correction is a new version with a reason, and the old one stays visible.
 - **Tonnes due by this visit.** A count taken mid-purchase is not a shortfall. It defaults to the full agreed volume, and the analyst can lower it.
 - **Alerts do not repeat.** Each cause has one alert. It updates, clears itself when the figures recover, and reopens only if things get worse.
+- **History is only ever added to.** The database itself refuses to change or delete an entry.
+- **Agreements can change, with a reason.** Volume, dates and limits can be edited, and investors added. The history keeps the old and new values.
 - **Evidence stays private.** Files are in Postgres and served through the same access check, with the type read from the file itself.
 
 ## Price data
@@ -95,14 +115,13 @@ Volumes, prices and dates the brief did not give are fictional: volumes, prices 
 
 ## AI tools used
 
-Claude Code (Claude Opus) helped write the code, tests and this document, research price sources, and check screens in a browser.
+Claude Code (Claude Opus) wrote most of the code, tests and documents, researched price sources, and checked the screens in a browser. The [technical document](docs/technical-document.md) says how it was directed and checked.
 
 ## Known limits, and what production needs
 
 - Require a second person to verify. Split the Prudent role further than admin and staff.
 - Move evidence to object storage with virus scanning; the current limit is 4 MB per save.
-- A verified sending domain. Until then email only reaches the owner of the Resend account.
-- Email or SMS for risk alerts, and two-factor sign-in.
-- One investor per transaction in the form. The data model already allows several.
+- A verified sending domain, and a queue. Until then email only reaches the owner of the Resend account.
+- Two-step sign-in, at least for Prudent's team.
 - A licensed price feed with an agreement, in place of the unofficial one.
 - Postgres row-level security as a second barrier behind the access rule.
