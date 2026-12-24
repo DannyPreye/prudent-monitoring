@@ -70,14 +70,27 @@ export function GoodsMeter({ t, plain }: { t: Goods; plain?: boolean }) {
   );
 }
 
+/** The agreement is over and money is still owed. */
+export const isLate = (t: { outstanding: number; endsOn: string }) => t.outstanding > 0 && daysTo(t.endsOn) < 0;
+
 export function MoneyMeter({
   t,
   note,
+  bad,
 }: {
   t: { principal: number; repaid: number; repaidPct: number };
   note?: React.ReactNode;
+  bad?: boolean;
 }) {
-  return <Meter label="Repaid" value={`${naira(t.repaid)} of ${naira(t.principal)}`} full={t.repaidPct} note={note} />;
+  return (
+    <Meter
+      label="Repaid"
+      value={`${naira(t.repaid)} of ${naira(t.principal)}`}
+      full={t.repaidPct}
+      note={note}
+      bad={bad}
+    />
+  );
 }
 
 export const confirmedText = (milestones: { done: boolean }[]) =>

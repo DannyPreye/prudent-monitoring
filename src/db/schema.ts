@@ -34,7 +34,13 @@ const tonnes = (name: string) => numeric(name, { precision: 14, scale: 3, mode: 
 export const role = pgEnum("role", ["prudent", "investor", "investee"]);
 export const orgKind = pgEnum("org_kind", ["investor", "investee"]);
 export const reportStatus = pgEnum("report_status", ["draft", "verified", "published", "superseded"]);
-export const alertKind = pgEnum("alert_kind", ["procurement_shortfall", "price_drop", "milestone_overdue", "manual"]);
+export const alertKind = pgEnum("alert_kind", [
+  "procurement_shortfall",
+  "price_drop",
+  "milestone_overdue",
+  "repayment_overdue",
+  "manual",
+]);
 export const severity = pgEnum("severity", ["watch", "high", "critical"]);
 export const alertStatus = pgEnum("alert_status", ["open", "mitigating", "resolved"]);
 
@@ -382,6 +388,8 @@ export const alerts = pgTable(
     transactionId: uuid("transaction_id")
       .notNull()
       .references(() => transactions.id),
+    /** Set when it concerns one investor's contract, such as a late repayment. Other investors never see it. */
+    investorId: uuid("investor_id").references(() => organisations.id),
     /** One live alert per cause, so re-running the rules never duplicates. */
     dedupeKey: text("dedupe_key").notNull().unique(),
     kind: alertKind("kind").notNull(),

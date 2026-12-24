@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { samplePdf } from "../src/server/seed";
-import { as, heading, mailed, main, openTransaction, panel, section, signIn } from "./helpers";
+import { as, daysAgo, heading, mailed, main, openTransaction, panel, section, signIn } from "./helpers";
 
 /**
  * The assessment, requirement by requirement, on the running app. Each test is named after the line it checks.
@@ -25,7 +25,6 @@ const photo = {
     "base64",
   ),
 };
-const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 /** Every naira amount in some text, in millions. */
 const millions = (text: string) =>
   [...text.matchAll(/₦([\d.,]+)(bn|m)?/g)].map(

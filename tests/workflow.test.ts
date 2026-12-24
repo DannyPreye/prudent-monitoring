@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as s from "@/db/schema";
+import { today } from "@/lib/format";
 import {
   countWaiting,
   getEvidenceFile,
@@ -497,5 +498,106 @@ describe("managing a record after it is opened", () => {
       latest: null,
       stale: false,
     });
+  });
+});
+
+describe("money that is not back when the agreement ends", () => {
+  let w: W, id: string;
+  const from = (days: number) => new Date(Date.parse(today()) + days * 86_400_000).toISOString().slice(0, 10);
+  const ends = async (days: number) => {
+    await w.db
+      .update(s.transactions)
+      .set({ endsOn: from(days) })
+      .where(eq(s.transactions.id, id));
+    await svc.assessAll(w.db);
+  };
+  const late = async (v: W["a"], open = true) =>
+    (await getTransaction(w.db, v, id))!.allAlerts
+      .filter((a) => a.kind === "repayment_overdue" && (a.status !== "resolved") === open)
+      .map((a) => `${a.title}, ${a.severity}`)
+      .sort();
+  beforeAll(async () => {
+    w = await world();
+    id = (await find(w, w.desk, "Alpha Commodities")).id;
+    await svc.addInvestor(w.db, w.desk, {
+      transactionId: id,
+      investorId: w.b.orgId,
+      contractRef: "INV-B/ALPHA/01",
+      principal: "5,000,000",
+      effectiveFrom: "2026-10-06",
+    });
+  });
+  it("is not late on the last day, only after it", async () => {
+    await ends(0);
+    expect(await late(w.desk)).toEqual([]);
+    await ends(-1);
+    expect(await late(w.desk)).toEqual(["₦5m is overdue, high", "₦80m is overdue, high"]);
+  });
+  it("tells each investor about their own contract only", async () => {
+    expect(await late(w.alpha)).toEqual(["₦5m is overdue, high", "₦80m is overdue, high"]);
+    for (const [v, own, other] of [
+      [w.a, "₦80m", "₦5m"],
+      [w.b, "₦5m", "₦80m"],
+    ] as const) {
+      expect(await late(v)).toEqual([`${own} is overdue, high`]);
+      const everything = JSON.stringify([
+        await getTransaction(w.db, v, id),
+        await listTransactions(w.db, v),
+        await listRisks(w.db, v),
+        await listActivity(w.db, v),
+      ]);
+      expect(everything).toContain(`Raised an alert automatically: ${own} is overdue`);
+      expect(everything).not.toContain(`${other} is overdue`);
+    }
+    // The shortfall that everyone sees, and their own late money.
+    expect((await countWaiting(w.db, w.b)).risks).toBe(2);
+    expect((await countWaiting(w.db, w.desk)).risks).toBe(3);
+  });
+  it("clears one contract when it is repaid, and keeps the other", async () => {
+    const mandateId = (await getTransaction(w.db, w.b, id))!.investors[0].id;
+    await svc.recordRepayment(w.db, w.desk, { mandateId, amount: "2000000", reference: "B-1", paidOn: from(0) });
+    expect(await late(w.b)).toEqual(["₦3m is overdue, high"]);
+    await svc.recordRepayment(w.db, w.desk, { mandateId, amount: "3000000", reference: "B-2", paidOn: from(0) });
+    expect([await late(w.b), await late(w.b, false)]).toEqual([[], ["₦3m is overdue, high"]]);
+    expect(await late(w.desk)).toEqual(["₦80m is overdue, high"]);
+    expect((await listActivity(w.db, w.b)).map((h) => h.summary)).toContain(
+      "Cleared the alert “₦3m is overdue”: the contract is fully repaid",
+    );
+    expect(JSON.stringify(await listActivity(w.db, w.a))).not.toContain("₦3m is overdue");
+  });
+  it("comes back as critical after 30 days, even if someone closed it", async () => {
+    const [a] = (await getTransaction(w.db, w.a, id))!.alerts.filter((x) => x.kind === "repayment_overdue");
+    await svc.resolveAlert(w.db, w.desk, a.id);
+    await svc.assessAll(w.db);
+    expect(await late(w.a)).toEqual([]);
+    await ends(-31);
+    expect(await late(w.a)).toEqual(["₦80m is overdue, critical"]);
+  });
+  it("clears when both parties agree a later end", async () => {
+    await ends(20);
+    expect(await late(w.a)).toEqual([]);
+    expect((await listActivity(w.db, w.a)).map((h) => h.summary)).toContainEqual(
+      expect.stringContaining("Cleared the alert “₦80m is overdue”: the agreement now ends on"),
+    );
+  });
+  it("looks for risks as soon as a transaction is opened", async () => {
+    const [sesame] = await w.db.select().from(s.commodities).where(eq(s.commodities.slug, "sesame"));
+    const t = await svc.createTransaction(w.db, w.desk, {
+      ownerId: w.horizon.orgId,
+      investorId: w.a.orgId,
+      commodityId: sesame.id,
+      contractRef: "OLD",
+      principal: "50000",
+      title: "An old agreement",
+      activity: "Buy and sell sesame.",
+      expectedTonnes: "4",
+      startsOn: from(-60),
+      endsOn: from(-1),
+      milestones: [{ title: "Goods sold", dueOn: from(-10) }],
+    });
+    expect((await getTransaction(w.db, w.a, t.id))!.alerts.map((a) => a.title).sort()).toEqual([
+      "“Goods sold” is overdue",
+      "₦50,000 is overdue",
+    ]);
   });
 });

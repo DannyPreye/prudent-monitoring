@@ -62,7 +62,7 @@ export const LEVEL: Record<Severity, string> = { critical: "Critical risk", high
 const toneOf = (s: Severity): Tone => (s === "watch" ? "wait" : "risk");
 
 export type Risk = {
-  kind: "procurement_shortfall" | "price_drop" | "milestone_overdue" | "manual";
+  kind: "procurement_shortfall" | "price_drop" | "milestone_overdue" | "repayment_overdue" | "manual";
   severity: Severity;
   title: string;
   detail: string;

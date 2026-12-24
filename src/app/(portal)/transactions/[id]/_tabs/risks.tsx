@@ -2,7 +2,7 @@ import { DrawerButton } from "@/components/drawer";
 import { AlertForm } from "@/components/forms";
 import { EarlySign, RiskItem, riskWords } from "@/components/risk";
 import { Card, Empty } from "@/components/ui";
-import { pct } from "@/lib/format";
+import { day, pct } from "@/lib/format";
 import { earlySigns } from "@/lib/signals";
 import type { TransactionDetail } from "@/server/queries";
 
@@ -25,7 +25,7 @@ export function RisksTab({ t, staff }: { t: TransactionDetail; staff: boolean })
     <div className="grid gap-5">
       <Card
         title={open.length ? riskWords(open.length) : "Open risks"}
-        note={`Checked automatically: goods over ${pct(t.shortfallThresholdPct)} short, price down over ${pct(t.priceDropThresholdPct)} in 30 days, or a milestone overdue.`}
+        note={`Checked automatically: goods over ${pct(t.shortfallThresholdPct)} short, price down over ${pct(t.priceDropThresholdPct)} in 30 days, a milestone overdue, or money not back by ${day(t.endsOn)}.`}
         action={raise}
         flush
       >

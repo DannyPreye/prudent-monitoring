@@ -33,6 +33,15 @@ export function samples(site = "https://prudent.example"): Record<string, Mail> 
     limit: 10,
     goods,
   };
+  const late: Risk = {
+    kind: "repayment_overdue",
+    severity: "high",
+    title: "₦80m is overdue",
+    detail: "It was due back to Investor A on 26 Feb 2027, under contract INV-A/ALPHA/01.",
+    measured: null,
+    limit: null,
+    goods,
+  };
   const advice = {
     action: "Buy the missing 20 tonnes from the approved suppliers and send Prudent the receipts.",
     owner: "Alpha Commodities",
@@ -81,6 +90,7 @@ export function samples(site = "https://prudent.example"): Record<string, Mail> 
       owner: "Alpha Commodities",
       dueOn: "2026-12-29",
     }),
+    "risk-late": mails.risk("musa@alpha.example", record, about("investee"), late),
     advice: mails.advice("musa@alpha.example", record, about("investee"), short, advice),
   };
 }

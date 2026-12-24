@@ -1,6 +1,6 @@
-import { and, eq, exists, isNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, isNull, or, sql, type SQL } from "drizzle-orm";
 import { getDb, type Db } from "@/db";
-import { mandates, transactions } from "@/db/schema";
+import { alerts, mandates, transactions } from "@/db/schema";
 
 export type Viewer = {
   userId: string;
@@ -35,6 +35,10 @@ export function visibleTo(viewer: Viewer, db: Db = getDb()): SQL {
       ),
   );
 }
+
+/** Some alerts concern one investor's contract. Another investor on the same transaction is never told about them. */
+export const alertsFor = (viewer: Viewer) =>
+  viewer.role === "investor" ? or(isNull(alerts.investorId), eq(alerts.investorId, viewer.orgId!)) : undefined;
 
 export function assertAdmin(viewer: Viewer) {
   if (viewer.role !== "prudent" || !viewer.isAdmin) throw new NotAllowed("Only a Prudent admin can manage accounts.");

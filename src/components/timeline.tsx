@@ -57,7 +57,8 @@ export function Timeline({
               : ("later" as const),
     })),
   ];
-  if (steps.at(-1)!.on < endsOn) steps.push({ id: "end", title: "Ends", on: endsOn, state: "edge" });
+  if (steps.at(-1)!.on < endsOn)
+    steps.push({ id: "end", title: endsOn < now ? "Ended" : "Ends", on: endsOn, state: "edge" });
   if (startsOn > now) steps[0].title = "Starts";
   const at = steps.findLastIndex((s) => s.on <= now),
     span = at >= 0 && at < steps.length - 1 ? daysTo(steps[at + 1].on, steps[at].on) : 0;

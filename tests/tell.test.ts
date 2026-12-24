@@ -206,6 +206,27 @@ describe("risks", () => {
       "team@investor-a.example: Critical risk: Procurement is 40% short, Alpha Commodities",
     ]);
   });
+  it("tells an investor about their own late money, never another investor's", async () => {
+    const id = await idOf("Alpha Commodities");
+    await svc.addInvestor(w.db, w.desk, {
+      transactionId: id,
+      investorId: w.b.orgId,
+      contractRef: "INV-B/ALPHA/01",
+      principal: "5,000,000",
+      effectiveFrom: "2026-10-06",
+    });
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    await w.db.update(s.transactions).set({ endsOn: yesterday }).where(eq(s.transactions.id, id));
+    await w.db.update(s.alerts).set({ toldAt: new Date() });
+    await svc.assessAll(w.db);
+    await tellRisks(w.db);
+    expect(lines(news().filter((m) => m.subject.includes("₦")))).toEqual([
+      "office@alpha.example: High risk: ₦5m is overdue, Alpha Commodities",
+      "office@alpha.example: High risk: ₦80m is overdue, Alpha Commodities",
+      "team@investor-a.example: High risk: ₦80m is overdue, Alpha Commodities",
+      "team@investor-b.example: High risk: ₦5m is overdue, Alpha Commodities",
+    ]);
+  });
   it("skips people whose account is off or whose address is not confirmed", async () => {
     await w.db.update(s.user).set({ disabledAt: new Date() }).where(eq(s.user.email, "team@investor-b.example"));
     await w.db.update(s.user).set({ emailVerified: false }).where(eq(s.user.email, "office@meridian.example"));

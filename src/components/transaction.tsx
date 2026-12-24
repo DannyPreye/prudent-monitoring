@@ -3,7 +3,7 @@ import { day, naira, tonnesText } from "@/lib/format";
 import { health } from "@/lib/signals";
 import type { TransactionSummary } from "@/server/read";
 import { Emblem } from "./emblem";
-import { GoodsMeter, MoneyMeter, NextMilestone } from "./progress";
+import { GoodsMeter, isLate, MoneyMeter, NextMilestone } from "./progress";
 import { countNote, Stack } from "./stack";
 import { HealthChip } from "./status";
 
@@ -36,7 +36,13 @@ export function TransactionRow({ t, staff, own }: { t: T; staff?: boolean; own?:
           </span>
         </div>
         <GoodsMeter t={t} />
-        <MoneyMeter t={t} note={t.outstanding ? `${naira(t.outstanding)} outstanding` : "Nothing outstanding"} />
+        <MoneyMeter
+          t={t}
+          bad={isLate(t)}
+          note={
+            t.outstanding ? `${naira(t.outstanding)} ${isLate(t) ? "overdue" : "outstanding"}` : "Nothing outstanding"
+          }
+        />
         <p className="hidden text-right @4xl:block">
           <HealthChip is={health(t)} />
         </p>
@@ -72,7 +78,14 @@ export function TransactionCard({ t }: { t: T }) {
       </div>
       <MoneyMeter
         t={t}
-        note={t.outstanding ? `${naira(t.outstanding)} outstanding, ends ${day(t.endsOn)}` : "Fully repaid"}
+        bad={isLate(t)}
+        note={
+          isLate(t)
+            ? `${naira(t.outstanding)} overdue since ${day(t.endsOn)}`
+            : t.outstanding
+              ? `${naira(t.outstanding)} outstanding, ends ${day(t.endsOn)}`
+              : "Fully repaid"
+        }
       />
       <p className="meta mt-auto border-t border-line pt-4">
         <NextMilestone t={t} />

@@ -42,6 +42,10 @@ A new business sees no records until Prudent has checked it. You can play both p
 4. Write how you checked it. A few words will do for a test. Choose **Confirm this business**.
 5. Choose **Open a transaction**, and go back to the private window to see it arrive.
 
+## Late money
+
+As Prudent, open a transaction that ended yesterday, with its milestones on or before that day. An alert says how much is overdue as soon as the record opens, and the investor sees it on their home page. Record the repayment, and the alert closes itself.
+
 ## Try to break in
 
 - As Investor B, open the address of an Alpha transaction, report or file. Each one says it could not be found.

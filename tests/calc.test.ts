@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { change, isStale, margin, position, priceExposure, procurementRisk, toPerTonne } from "@/lib/calc";
-import { inDays, naira, pct } from "@/lib/format";
+import {
+  change,
+  isStale,
+  margin,
+  position,
+  priceExposure,
+  procurementRisk,
+  repaymentRisk,
+  toPerTonne,
+} from "@/lib/calc";
+import { inDays, naira, pct, today } from "@/lib/format";
 import { repaymentInput, transactionInput } from "@/lib/inputs";
 import { concentration, earlySigns, health } from "@/lib/signals";
 import { parseMansa, parseMetalCharts, parseNinjas, parseYahoo } from "@/market/feeds";
@@ -88,10 +97,15 @@ describe("what the market means", () => {
       tenPctFall: 1_120_000_000,
     }));
 });
+describe("late repayments", () => {
+  it("starts the day after the money was due, and turns critical after 30 days", () =>
+    expect([-5, 0, 1, 30, 31].map(repaymentRisk)).toEqual([null, null, "high", "high", "critical"]));
+});
 describe("early signs", () => {
-  const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const soon = (days: number) => new Date(Date.parse(today()) + days * 86_400_000).toISOString().slice(0, 10);
   const trade = {
     id: "t",
+    endsOn: soon(90),
     outstanding: 1,
     expectedTonnes: 100,
     verifiedTonnes: 95 as number | null,
@@ -115,6 +129,12 @@ describe("early signs", () => {
   });
   const keys = (...a: Parameters<typeof earlySigns>) => earlySigns(...a).map((x) => x.key.split(":")[0]);
   it("notices a near deadline and a small shortfall", () => expect(keys(trade)).toEqual(["due", "short"]));
+  it("notices money that is due back soon, and leaves late money to the alerts", () => {
+    const calm = { ...trade, outstanding: 5_000_000, verifiedTonnes: 100, milestones: [] };
+    expect(earlySigns({ ...calm, endsOn: soon(5) }).map((x) => x.title)).toEqual(["₦50,000 is due back in 5 days"]);
+    expect(keys({ ...calm, endsOn: soon(-1) })).toEqual([]);
+    expect(keys({ ...calm, endsOn: soon(5), outstanding: 0 })).toEqual([]);
+  });
   it("says nothing about a contract that is fully repaid", () => {
     expect(keys({ ...trade, outstanding: 0 }, market(90))).toEqual([]);
   });

@@ -20,7 +20,7 @@ A change moves through the same layers every time:
 
 1. **A page** reads through `src/server/read.ts`. Every read takes the person who is asking, and returns only what they may see.
 2. **A form** calls a server action, which calls one function in `src/server/services.ts`. That function checks the role, checks the input, and saves everything in one database transaction, with an entry in the history.
-3. **The risk rules** run inside that same transaction, on published figures only.
+3. **The risk rules** run inside that same transaction, on published figures only. They look for goods short of what was due, a price that fell too far, a milestone past its date, and money not repaid by the end of the agreement.
 4. **Emails** go out after the page has answered.
 
 Every calculation lives in `src/lib/calc.ts`, which touches no database, so each rule can be read and tested alone.
@@ -73,6 +73,7 @@ I used one AI tool, Claude Code (Claude Opus), from start to finish.
 - **A published report is locked.** A correction is a new version with a reason. The old one stays readable.
 - **"Tonnes due by this visit."** A count taken halfway through buying is not a shortfall. The figure starts at the full agreed volume, and whoever writes the report can lower it.
 - **An alert is raised once per cause.** It updates itself, and closes itself when the figures recover. If a person closes it, it comes back only if things get worse. If the problem goes away and later returns, that is a new alert. People are emailed once, and again only if it becomes more serious.
+- **A late repayment belongs to one contract.** Each investor is told about their own late money, with the exact amount. Another investor on the same transaction is never told, in the app, the history or an email.
 - **Early signs are separate from alerts.** A price drifting down or too much money with one business is shown before any limit is broken, and nobody is asked to act yet.
 - **Evidence is stored in the database.** It is simple and private, and every file is read through the same access rule. It limits each upload to 4 MB.
 - **One person can write, verify and publish.** This lets a reviewer run the whole flow alone. The history records who did each step.

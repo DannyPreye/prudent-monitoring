@@ -10,7 +10,7 @@ import { Timeline } from "@/components/timeline";
 import { TransactionRow } from "@/components/transaction";
 import { Card, Empty, Initials, LinkButton } from "@/components/ui";
 import { getDb } from "@/db";
-import { day, naira, plural, tonnesText } from "@/lib/format";
+import { day, daysTo, naira, plural, tonnesText } from "@/lib/format";
 import { earlySigns, health } from "@/lib/signals";
 import type { Viewer } from "@/server/access";
 import { listMarkets, listReports, listRisks, type TransactionSummary } from "@/server/queries";
@@ -114,7 +114,7 @@ export async function Business({ viewer, list }: { viewer: Viewer; list: Transac
                 <div className="min-w-0 flex-1 basis-44">
                   <h2>{t.title}</h2>
                   <p className="meta">
-                    {t.ref}, ends {day(t.endsOn)}
+                    {t.ref}, {daysTo(t.endsOn) < 0 ? "ended" : "ends"} {day(t.endsOn)}
                   </p>
                 </div>
                 <HealthChip is={health(t)} />

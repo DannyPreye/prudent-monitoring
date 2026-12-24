@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { samplePdf } from "../src/server/seed";
-import { as, heading, inMenu, main, openTransaction, panel, section } from "./helpers";
+import { as, daysAgo, heading, inMenu, main, openTransaction, panel, section } from "./helpers";
 
 test("each job on Prudent's home page opens the right form in one click", async ({ page }) => {
   await as(page, "Prudent");
@@ -194,4 +194,41 @@ test("a changed agreement and a second investor reach the right people", async (
   await expect(page.getByRole("tabpanel").getByText(/The mill asked for more/)).toBeVisible();
   await section(page, "Money").click();
   await expect(page.getByRole("tabpanel").getByRole("heading", { name: "Investor B" })).toBeVisible();
+});
+
+test("late money is flagged to the right people, until a later end is agreed", async ({ page }) => {
+  await as(page, "Prudent");
+  await openTransaction(page, "Meridian Minerals");
+  const record = page.url().split("?")[0];
+  /** Moves the end of the agreement, with its last two milestones. */
+  const endOn = async (ends: string, milestones: string[]) => {
+    await page.goto(`${record}/edit`);
+    await page.getByLabel("Ends").fill(ends);
+    for (const [i, on] of milestones.entries())
+      await page
+        .getByLabel("Due", { exact: true })
+        .nth(i + 2)
+        .fill(on);
+    await page.getByLabel("Reason").fill("Both parties agreed new dates.");
+    await page.getByRole("button", { name: "Save the change" }).click();
+    await expect(page.getByText("Agreement changed.")).toBeVisible();
+  };
+  const job = main(page).getByRole("listitem").filter({ hasText: "₦50m is overdue" });
+  await endOn(daysAgo(1), [daysAgo(1), daysAgo(1)]);
+  await section(page, "Overview").click();
+  await expect(main(page).getByText("Was due back by")).toBeVisible();
+  await page.goto("/");
+  await expect(job).toContainText("Meridian Minerals");
+
+  await as(page, "Investor B");
+  await expect(main(page).getByText("Meridian Minerals: ₦50m is overdue")).toBeVisible();
+  await expect(main(page).getByText(/₦50m overdue since/)).toBeVisible();
+
+  await as(page, "Prudent");
+  await endOn("2027-03-31", ["2027-01-29", "2027-03-31"]);
+  await section(page, "Risks").click();
+  await expect(main(page).getByRole("article").filter({ hasText: "₦50m is overdue" })).toContainText("Closed");
+  await page.goto("/");
+  await expect(main(page).getByText("Meridian Minerals").first()).toBeVisible();
+  await expect(job).toHaveCount(0);
 });

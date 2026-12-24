@@ -2,8 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { isNotNull, and, asc, desc, eq, gte, inArray, max, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
-import { priceRisk, procurementRisk, type Severity } from "@/lib/calc";
-import { naira, pct, today, tonnesText, day } from "@/lib/format";
+import { priceRisk, procurementRisk, repaymentRisk, type Severity } from "@/lib/calc";
+import { day, daysTo, naira, pct, today, tonnesText } from "@/lib/format";
 import {
   agreementInput,
   commodityInput,
@@ -105,7 +105,8 @@ export async function updateOrganisation(db: Db, v: Viewer, id: string, raw: unk
   });
 }
 
-export async function createTransaction(db: Db, v: Viewer, raw: unknown) {
+/** Risks are checked straight away. The sample data skips that, because its reports follow a moment later. */
+export async function createTransaction(db: Db, v: Viewer, raw: unknown, checkRisks = true) {
   assertPrudent(v);
   const input = transactionInput.parse(raw);
   const { investorId, contractRef, principal, milestones, ...rest } = input;
@@ -138,6 +139,7 @@ export async function createTransaction(db: Db, v: Viewer, raw: unknown) {
       `Opened the record for ${owner.name}, financed by ${investor.name} with ${naira(principal)}`,
       { data: { investorId } },
     );
+    if (checkRisks) await assessRisk(tx, t.id);
     return t;
   });
 }
@@ -269,6 +271,7 @@ export async function addInvestor(db: Db, v: Viewer, raw: unknown) {
     await log(tx, v, t.id, "investor.added", `Added ${org.name} as an investor with ${naira(input.principal)}`, {
       data: { investorId: org.id },
     });
+    await assessRisk(tx, t.id);
     return org.name;
   });
 }
@@ -502,7 +505,8 @@ export async function endMandate(db: Db, v: Viewer, mandateId: string) {
 /* ---- Risk ---- */
 type Finding = {
   key: string;
-  kind: "procurement_shortfall" | "price_drop" | "milestone_overdue";
+  kind: "procurement_shortfall" | "price_drop" | "milestone_overdue" | "repayment_overdue";
+  /** Set when only one investor is concerned. */ investorId?: string;
   severity: Severity;
   title: string;
   detail: string;
@@ -510,6 +514,9 @@ type Finding = {
   threshold?: number;
 };
 const LEVELS: Severity[] = ["watch", "high", "critical"];
+const worse = (now: Severity, before: Severity) => LEVELS.indexOf(now) > LEVELS.indexOf(before);
+/** Keeps an entry about one investor's contract out of another investor's history. */
+const concerning = (investorId?: string | null) => (investorId ? { data: { investorId } } : {});
 async function settle(
   tx: Tx,
   transactionId: string,
@@ -529,7 +536,15 @@ async function settle(
         ...(open && { status: "resolved" as const, resolvedAt: new Date() }),
       })
       .where(eq(s.alerts.id, old.id));
-    if (open) await log(tx, null, transactionId, "alert.cleared", `Cleared the alert “${old.title}”: ${why}`);
+    if (open)
+      await log(
+        tx,
+        null,
+        transactionId,
+        "alert.cleared",
+        `Cleared the alert “${old.title}”: ${why}`,
+        concerning(old.investorId),
+      );
     return;
   }
   const values = {
@@ -538,42 +553,69 @@ async function settle(
     detail: found.detail,
     measuredPct: found.measured ?? null,
     thresholdPct: found.threshold ?? null,
+    investorId: found.investorId ?? null,
   };
+  const who = concerning(found.investorId);
   if (!old) {
     await tx.insert(s.alerts).values({ transactionId, dedupeKey: found.key, kind: found.kind, ...values });
-    await log(tx, null, transactionId, "alert.raised", `Raised an alert automatically: ${found.title}`);
+    await log(tx, null, transactionId, "alert.raised", `Raised an alert automatically: ${found.title}`, who);
   } else if (old.status !== "resolved") {
     // Both parties hear about it again only when it becomes more serious.
     await tx
       .update(s.alerts)
-      .set({ ...values, ...(LEVELS.indexOf(found.severity) > LEVELS.indexOf(old.severity) && { toldAt: null }) })
+      .set({ ...values, ...(worse(found.severity, old.severity) && { toldAt: null }) })
       .where(eq(s.alerts.id, old.id));
-  } else if ((found.measured ?? 0) > (old.measuredPct ?? 0)) {
+  } else if ((found.measured ?? 0) > (old.measuredPct ?? 0) || worse(found.severity, old.severity)) {
     // Someone closed it and the cause never went away. It only comes back if things got worse.
     await tx
       .update(s.alerts)
       .set({ ...values, status: "open", resolvedAt: null, raisedAt: new Date(), toldAt: null })
       .where(eq(s.alerts.id, old.id));
-    await log(tx, null, transactionId, "alert.reopened", `Reopened an alert automatically: ${found.title}`);
+    await log(tx, null, transactionId, "alert.reopened", `Reopened an alert automatically: ${found.title}`, who);
   }
 }
-async function owedOn(tx: Tx, transactionId: string) {
-  const [{ lent }] = await tx
-    .select({ lent: sql<string>`coalesce(sum(${s.mandates.principal}),0)` })
+/** Every contract on a transaction, with what is still owed on it. */
+async function contractsOn(tx: Tx, transactionId: string) {
+  const rows = await tx
+    .select({
+      id: s.mandates.id,
+      investorId: s.mandates.investorId,
+      investor: s.organisations.name,
+      ref: s.mandates.contractRef,
+      principal: s.mandates.principal,
+      paid: sql<string>`coalesce(sum(${s.repayments.amount}), 0)`,
+    })
     .from(s.mandates)
-    .where(eq(s.mandates.transactionId, transactionId));
-  const [{ paid }] = await tx
-    .select({ paid: sql<string>`coalesce(sum(${s.repayments.amount}),0)` })
-    .from(s.repayments)
-    .innerJoin(s.mandates, eq(s.mandates.id, s.repayments.mandateId))
-    .where(eq(s.mandates.transactionId, transactionId));
-  return Number(lent) - Number(paid);
+    .innerJoin(s.organisations, eq(s.organisations.id, s.mandates.investorId))
+    .leftJoin(s.repayments, eq(s.repayments.mandateId, s.mandates.id))
+    .where(eq(s.mandates.transactionId, transactionId))
+    .groupBy(s.mandates.id, s.organisations.name);
+  return rows.map(({ paid, principal, ...c }) => ({ ...c, owed: principal - Number(paid) }));
 }
 /** Runs every rule for one transaction. Reads published reports only. */
 export async function assessRisk(tx: Tx, transactionId: string) {
   const t = await lockTransaction(tx, transactionId);
   const all = await tx.select().from(s.milestones).where(eq(s.milestones.transactionId, t.id));
-  if (!(await owedOn(tx, t.id))) {
+  const contracts = await contractsOn(tx, t.id),
+    late = repaymentRisk(-daysTo(t.endsOn));
+  for (const c of contracts)
+    await settle(
+      tx,
+      t.id,
+      `repayment:${c.id}`,
+      late && c.owed > 0
+        ? {
+            key: `repayment:${c.id}`,
+            kind: "repayment_overdue",
+            investorId: c.investorId,
+            severity: late,
+            title: `${naira(c.owed)} is overdue`,
+            detail: `It was due back to ${c.investor} on ${day(t.endsOn)}, under contract ${c.ref}.`,
+          }
+        : null,
+      c.owed > 0 ? `the agreement now ends on ${day(t.endsOn)}` : "the contract is fully repaid",
+    );
+  if (contracts.every((c) => !c.owed)) {
     // Nobody's money is at risk any more. Alerts a person raised stay until a person closes them.
     for (const key of [`shortfall:${t.id}`, `price:${t.id}`, ...all.map((m) => `milestone:${m.id}`)])
       await settle(tx, t.id, key, null, "the contract is fully repaid");
@@ -693,7 +735,14 @@ export async function recommend(db: Db, v: Viewer, raw: unknown) {
     if (a.status === "resolved") throw new Refused("That alert is already closed.");
     await tx.insert(s.recommendations).values({ ...input, createdBy: v.userId });
     await tx.update(s.alerts).set({ status: "mitigating" }).where(eq(s.alerts.id, a.id));
-    await log(tx, v, a.transactionId, "recommendation.added", `Recommended to ${input.owner}: ${input.action}`);
+    await log(
+      tx,
+      v,
+      a.transactionId,
+      "recommendation.added",
+      `Recommended to ${input.owner}: ${input.action}`,
+      concerning(a.investorId),
+    );
     return a.transactionId;
   });
 }
@@ -703,7 +752,7 @@ export async function resolveAlert(db: Db, v: Viewer, id: string) {
     const [a] = await tx.select().from(s.alerts).where(eq(s.alerts.id, id)).for("update");
     if (!a || a.status === "resolved") throw new Refused("That alert is already closed.");
     await tx.update(s.alerts).set({ status: "resolved", resolvedAt: new Date() }).where(eq(s.alerts.id, id));
-    await log(tx, v, a.transactionId, "alert.closed", `Closed the alert “${a.title}”`);
+    await log(tx, v, a.transactionId, "alert.closed", `Closed the alert “${a.title}”`, concerning(a.investorId));
     return a.transactionId;
   });
 }

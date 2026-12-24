@@ -17,6 +17,8 @@ export const as = async (page: Page, who: string) => {
   await page.waitForURL("/");
 };
 
+export const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
 /** The big heading at the top of the page. */
 export const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 /** The side panel that is open. */

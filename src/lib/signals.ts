@@ -1,9 +1,10 @@
 import { change, shortfallPct } from "./calc";
-import { daysTo, inDays, money, naira, pct, tonnesText } from "./format";
+import { day, daysTo, inDays, money, naira, pct, tonnesText } from "./format";
 
 export type Sign = { key: string; title: string; detail: string };
 type Trade = {
   id: string;
+  endsOn: string;
   outstanding: number;
   expectedTonnes: number;
   verifiedTonnes: number | null;
@@ -23,6 +24,7 @@ type Prices = {
   series: { at: Date; value: number }[];
 };
 const SOON_DAYS = 14;
+const soon = (d: string) => daysTo(d) >= 0 && daysTo(d) <= SOON_DAYS;
 
 /** Signs of trouble that are still inside the agreed limits. Anything past a limit is an alert instead. */
 export function earlySigns(t: Trade, m?: Prices | null): Sign[] {
@@ -30,7 +32,13 @@ export function earlySigns(t: Trade, m?: Prices | null): Sign[] {
   if (!t.outstanding) return signs;
   const short = t.verifiedTonnes == null ? 0 : shortfallPct(t.dueTonnes, t.verifiedTonnes);
   const next = t.milestones.find((x) => !x.done);
-  if (next && daysTo(next.dueOn) >= 0 && daysTo(next.dueOn) <= SOON_DAYS) {
+  if (soon(t.endsOn))
+    signs.push({
+      key: `end:${t.id}`,
+      title: `${naira(t.outstanding)} is due back ${inDays(t.endsOn)}`,
+      detail: `The agreement ends on ${day(t.endsOn)}. Whatever is still owed after that raises an alert.`,
+    });
+  if (next && soon(next.dueOn)) {
     const left = t.expectedTonnes - (t.verifiedTonnes ?? 0);
     signs.push({
       key: `due:${next.id}`,

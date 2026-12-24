@@ -99,6 +99,7 @@ Next.js (App Router), TypeScript, Postgres with Drizzle, Better Auth, Zod, Tailw
 - **Nothing is typed in that can be worked out.** Exposure, shortfall, progress and margin are calculated on read. Money is whole kobo.
 - **Published means locked.** Reports go draft, verified, published. Metrics and alerts read published reports only. A correction is a new version with a reason, and the old one stays visible.
 - **Tonnes due by this visit.** A count taken mid-purchase is not a shortfall. It defaults to the full agreed volume, and the analyst can lower it.
+- **Four things raise an alert by themselves:** goods short of what was due, a price that fell too far, a milestone past its date, and money not repaid by the end of the agreement. The last one belongs to one contract, so no other investor sees it.
 - **Alerts do not repeat.** Each cause has one alert. It updates, and clears itself when the figures recover. One that a person closed reopens only if things get worse, and a problem that goes away and returns raises a new alert.
 - **History is only ever added to.** The database itself refuses to change or delete an entry.
 - **Agreements can change, with a reason.** Volume, dates and limits can be edited, and investors added. The history keeps the old and new values.

@@ -91,7 +91,10 @@ export async function seed(db: Db, passwordHash: string) {
     bytes: samplePdf(["Prudent Monitoring: fictional sample document", "", ...lines]),
   });
 
-  const alpha = await svc.createTransaction(db, v, {
+  // Risks are checked when each report is published, not before it exists.
+  const open = (terms: object) => svc.createTransaction(db, v, terms, false);
+
+  const alpha = await open({
     title: "Sesame for export, Kano",
     ownerId: org("Alpha Commodities"),
     investorId: org("Investor A"),
@@ -145,7 +148,7 @@ export async function seed(db: Db, passwordHash: string) {
     reference: "ALPHA-REP-01",
   });
 
-  const horizon = await svc.createTransaction(db, v, {
+  const horizon = await open({
     title: "Soybeans for local crushers",
     ownerId: org("Horizon Trading"),
     investorId: org("Investor A"),
@@ -181,7 +184,7 @@ export async function seed(db: Db, passwordHash: string) {
     [pdf("supplier-visit-kaduna.pdf", "Suppliers signed: 3 of 4", "In store: 30 tonnes")],
   );
 
-  const meridian = await svc.createTransaction(db, v, {
+  const meridian = await open({
     title: "Lithium ore from Nasarawa",
     ownerId: org("Meridian Minerals"),
     investorId: org("Investor B"),

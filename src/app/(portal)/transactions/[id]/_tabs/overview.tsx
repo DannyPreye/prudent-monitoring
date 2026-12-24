@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons";
-import { confirmedText, MoneyMeter } from "@/components/progress";
+import { confirmedText, isLate, MoneyMeter } from "@/components/progress";
 import { ReportLine } from "@/components/report-row";
 import { mainAdvice } from "@/components/risk";
 import { countNote, Stack, StackKey } from "@/components/stack";
@@ -79,7 +79,10 @@ export function OverviewTab({ t, viewer }: { t: TransactionDetail; viewer: Viewe
             items={[
               several && ["From", t.investors.map((i) => i.name).join(" and ")],
               ["Last repayment", paid ? `${naira(paid.amount)} on ${day(paid.paidOn)}` : "None yet"],
-              t.outstanding > 0 && ["Due back by", `${day(t.endsOn)}, ${inDays(t.endsOn)}`],
+              t.outstanding > 0 && [
+                isLate(t) ? "Was due back by" : "Due back by",
+                `${day(t.endsOn)}, ${inDays(t.endsOn)}`,
+              ],
             ]}
           />
         </Card>

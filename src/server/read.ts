@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from "
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { isStale, position } from "@/lib/calc";
-import { visibleTo, type Viewer } from "./access";
+import { alertsFor, visibleTo, type Viewer } from "./access";
 
 const by = <T, K>(rows: T[], key: (r: T) => K) => {
   const m = new Map<K, T[]>();
@@ -71,7 +71,7 @@ export async function listTransactions(db: Db, viewer: Viewer, onlyId?: string) 
     db
       .select()
       .from(s.alerts)
-      .where(and(inArray(s.alerts.transactionId, ids), ne(s.alerts.status, "resolved")))
+      .where(and(inArray(s.alerts.transactionId, ids), ne(s.alerts.status, "resolved"), alertsFor(viewer)))
       .orderBy(desc(s.alerts.severity), desc(s.alerts.raisedAt)),
   ]);
   const paid = new Map(repaid.map((r) => [r.id, Number(r.sum)]));
@@ -150,7 +150,7 @@ export async function getTransaction(db: Db, viewer: Viewer, id: string) {
     db
       .select()
       .from(s.alerts)
-      .where(eq(s.alerts.transactionId, id))
+      .where(and(eq(s.alerts.transactionId, id), alertsFor(viewer)))
       .orderBy(asc(s.alerts.status), desc(s.alerts.raisedAt)),
     db
       .select({ r: s.recommendations })
@@ -308,7 +308,7 @@ export async function listRisks(db: Db, viewer: Viewer) {
     .innerJoin(s.transactions, eq(s.transactions.id, s.alerts.transactionId))
     .innerJoin(s.organisations, eq(s.organisations.id, s.transactions.ownerId))
     .innerJoin(s.commodities, eq(s.commodities.id, s.transactions.commodityId))
-    .where(visibleTo(viewer, db))
+    .where(and(visibleTo(viewer, db), alertsFor(viewer)))
     .orderBy(asc(s.alerts.status), desc(s.alerts.severity), desc(s.alerts.raisedAt));
   if (!rows.length) return [];
   const recs = by(
@@ -359,7 +359,7 @@ export async function countWaiting(db: Db, viewer: Viewer) {
       .select({ n: count() })
       .from(s.alerts)
       .innerJoin(s.transactions, eq(s.transactions.id, s.alerts.transactionId))
-      .where(and(visibleTo(viewer, db), ne(s.alerts.status, "resolved"))),
+      .where(and(visibleTo(viewer, db), alertsFor(viewer), ne(s.alerts.status, "resolved"))),
   );
   if (viewer.role !== "prudent") return { risks: await openAlerts, reports: 0, businesses: 0 };
   const [risks, reports, businesses] = await Promise.all([

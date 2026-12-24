@@ -33,6 +33,11 @@ export function priceRisk(before: number, now: number, thresholdPct: number) {
   return pct > thresholdPct ? { pct, severity: severityFor(pct, thresholdPct) } : null;
 }
 
+/** Money is late from the day after it was due, and critical once that was more than 30 days ago. */
+export function repaymentRisk(daysLate: number): Severity | null {
+  return daysLate < 1 ? null : daysLate > 30 ? "critical" : "high";
+}
+
 /** Margin in kobo per tonne and as a share of the selling price. */
 export function margin(buy: number, sell: number) {
   return { perTonne: sell - buy, pct: sell ? round2(((sell - buy) / sell) * 100) : 0 };

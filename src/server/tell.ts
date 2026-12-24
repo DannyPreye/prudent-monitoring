@@ -161,6 +161,8 @@ export async function tellRisks(db: Db) {
       .map(({ action, owner, dueOn }) => ({ action, owner, dueOn }));
     if (!readers.has(a.transactionId)) readers.set(a.transactionId, readersOf(db, a.transactionId));
     for (const { email, about, t } of await readers.get(a.transactionId)!) {
+      // Only what this person can also see in the app. A late repayment is not another investor's business.
+      if (!t.alerts.some((x) => x.id === a.id)) continue;
       const risk: Risk = {
         kind: a.kind,
         severity: a.severity,
