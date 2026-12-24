@@ -112,10 +112,10 @@ export async function getMarket(db: Db, commodityId: string) {
 }
 export type Market = Awaited<ReturnType<typeof getMarket>>;
 
-export async function listMarkets(db: Db, viewer: Viewer) {
-  const ids = viewer.role === "prudent"
-    ? (await db.select({ id: s.commodities.id }).from(s.commodities).orderBy(asc(s.commodities.name))).map((c) => c.id)
-    : [...new Set((await listTransactions(db, viewer)).map((t) => t.commodityId))];
+/** Clients see the goods they trade. Until they have a transaction, they see everything Prudent follows. */
+export async function listMarkets(db: Db, viewer: Viewer, list?: { commodityId: string }[]) {
+  const traded = viewer.role === "prudent" ? [] : [...new Set((list ?? (await listTransactions(db, viewer))).map((t) => t.commodityId))];
+  const ids = traded.length ? traded : (await db.select({ id: s.commodities.id }).from(s.commodities).orderBy(asc(s.commodities.name))).map((c) => c.id);
   return Promise.all(ids.map((id) => getMarket(db, id)));
 }
 export const listFeedRuns = (db: Db) => db.select().from(s.feedRuns).orderBy(asc(s.feedRuns.source));
@@ -177,9 +177,10 @@ export async function countWaiting(db: Db, viewer: Viewer) {
 /** What Prudent should do next, most urgent first. */
 export async function getDesk(db: Db) {
   const cols = { id: s.reports.id, title: s.reports.title, version: s.reports.version, status: s.reports.status, visitedOn: s.reports.visitedOn, transactionId: s.reports.transactionId, ref: s.transactions.ref, owner: s.organisations.name };
-  const pending = await db.select(cols).from(s.reports).innerJoin(s.transactions, eq(s.transactions.id, s.reports.transactionId)).innerJoin(s.organisations, eq(s.organisations.id, s.transactions.ownerId)).where(inArray(s.reports.status, ["draft", "verified"])).orderBy(asc(s.reports.createdAt));
-  const alerts = await db.select({ a: s.alerts, ref: s.transactions.ref, owner: s.organisations.name }).from(s.alerts).innerJoin(s.transactions, eq(s.transactions.id, s.alerts.transactionId)).innerJoin(s.organisations, eq(s.organisations.id, s.transactions.ownerId)).where(eq(s.alerts.status, "open")).orderBy(desc(s.alerts.severity), desc(s.alerts.raisedAt));
-  return { pending, alerts };
+  const pending = db.select(cols).from(s.reports).innerJoin(s.transactions, eq(s.transactions.id, s.reports.transactionId)).innerJoin(s.organisations, eq(s.organisations.id, s.transactions.ownerId)).where(inArray(s.reports.status, ["draft", "verified"])).orderBy(asc(s.reports.createdAt));
+  const alerts = db.select({ a: s.alerts, ref: s.transactions.ref, owner: s.organisations.name }).from(s.alerts).innerJoin(s.transactions, eq(s.transactions.id, s.alerts.transactionId)).innerJoin(s.organisations, eq(s.organisations.id, s.transactions.ownerId)).where(eq(s.alerts.status, "open")).orderBy(desc(s.alerts.severity), desc(s.alerts.raisedAt));
+  const [reports, open] = await Promise.all([pending, alerts]);
+  return { pending: reports, alerts: open };
 }
 export const listOrganisations = (db: Db) => db.select().from(s.organisations).where(isNull(s.organisations.declinedAt)).orderBy(asc(s.organisations.name));
 export const listCommodities = (db: Db) => db.select().from(s.commodities).orderBy(asc(s.commodities.name));

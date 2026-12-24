@@ -1,0 +1,54 @@
+import { Icon } from "@/components/icons";
+import { MoneyMeter } from "@/components/progress";
+import { ReportLine } from "@/components/report-row";
+import { countNote, Stack, StackKey } from "@/components/stack";
+import { TabLink } from "@/components/tabs";
+import { Timeline } from "@/components/timeline";
+import { Card, Empty, Notice } from "@/components/ui";
+import { shortfallPct } from "@/lib/calc";
+import { day, naira, plural, tonnesText } from "@/lib/format";
+import type { Viewer } from "@/server/access";
+import type { TransactionDetail } from "@/server/queries";
+import { asLine } from "./reports";
+import { Readers } from "./readers";
+
+const seeAll = (to: string, label: string) => <TabLink to={to} className="link inline-flex items-center gap-1">{label} <Icon name="right" size={16} /></TabLink>;
+
+export function OverviewTab({ t, viewer }: { t: TransactionDetail; viewer: Viewer }) {
+  const latest = t.reports.find((r) => r.status === "published"), open = t.allAlerts.filter((a) => a.status !== "resolved");
+  const short = t.verifiedTonnes == null ? 0 : shortfallPct(t.dueTonnes, t.verifiedTonnes), bad = short > t.shortfallThresholdPct, client = viewer.role !== "prudent", several = t.investors.length > 1;
+  return (
+    <>
+      {client && open.map((a) => (
+        <Notice key={a.id} tone={a.severity === "watch" ? "wait" : "risk"} icon="alert" title={a.title} action={<TabLink to="risks" className="btn second">{a.recommendations.length ? "See the advice" : "See the details"}</TabLink>}>
+          {a.recommendations.length ? <><b>{a.recommendations.at(-1)!.owner}:</b> {a.recommendations.at(-1)!.action}</> : "Prudent is preparing a recommendation."}
+        </Notice>
+      ))}
+      <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <Card title="Goods">
+          <p><span className="figure text-[2.25rem]">{tonnesText(t.verifiedTonnes ?? 0)}</span> <span className="text-soft">counted of {tonnesText(t.expectedTonnes)} agreed</span></p>
+          <p className={`mt-1 mb-6 ${bad ? "font-[590] text-risk" : "text-soft"}`}>{countNote(t)}</p>
+          <Stack goods={t} />
+          <div className="mt-4"><StackKey goods={t} /></div>
+        </Card>
+        <Card title={viewer.role === "investee" ? "What you owe" : "Money"} action={seeAll("money", "Details")}>
+          <p><span className="figure text-[2.25rem]">{naira(t.outstanding)}</span> <span className="text-soft">{viewer.role === "investee" ? "left to repay" : "outstanding"}</span></p>
+          <div className="mt-6"><MoneyMeter t={t} /></div>
+          {several && <p className="meta mt-4">From {t.investors.map((i) => i.name).join(" and ")}</p>}
+        </Card>
+      </div>
+      <Card title="Timeline" note={`${day(t.startsOn)} to ${day(t.endsOn)}, ${plural(t.milestones.filter((m) => m.done).length, "milestone")} of ${t.milestones.length} confirmed`} className="mt-5"><Timeline startsOn={t.startsOn} endsOn={t.endsOn} milestones={t.milestones} /></Card>
+      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <Card title="Latest published report" flush action={t.reports.length > 0 && seeAll("reports", "All reports")}>
+        {latest ? (
+          <div className="border-t border-line">
+            <ReportLine r={asLine(t, latest)} />
+            <p className="prose-width line-clamp-3 px-5 pb-5 text-soft sm:pr-6 sm:pl-[82px]">{latest.findings}</p>
+          </div>
+        ) : <Empty icon="report" title="Nothing published yet">{client ? "Prudent publishes a report after each visit, with the evidence behind it." : "Both parties see a report as soon as you publish it."}</Empty>}
+      </Card>
+      <Card><Readers t={t} brief /></Card>
+      </div>
+    </>
+  );
+}

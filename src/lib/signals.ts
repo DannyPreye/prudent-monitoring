@@ -44,16 +44,16 @@ export function earlySigns(t: Trade, m?: Prices | null): Sign[] {
   if (moved != null && -moved > t.priceDropThresholdPct / 2 && -moved <= t.priceDropThresholdPct)
     signs.push({
       key: `falling:${t.id}`,
-      title: `${t.commodity.name} is down ${pct(-moved)} in 30 days`,
+      title: `The ${t.commodity.name.toLowerCase()} price is down ${pct(-moved)} in 30 days`,
       detail: `Now ${money(m.latest.perTonne, m.latest.perTonneCurrency)} a tonne. An alert is raised past ${pct(t.priceDropThresholdPct)}.`,
     });
   const now = m.commodity.comparable && m.nairaPerTonne ? Math.round(m.nairaPerTonne * 100) : null;
   if (now && t.buyPerTonne && now < t.buyPerTonne)
-    signs.push({ key: `loss:${t.id}`, title: `${t.commodity.name} now sells for less than it cost`, detail: `${naira(now)} a tonne on the market, against ${naira(t.buyPerTonne)} paid.` });
+    signs.push({ key: `loss:${t.id}`, title: `The ${t.commodity.name.toLowerCase()} price is below what the goods cost`, detail: `${naira(now)} a tonne on the market, against ${naira(t.buyPerTonne)} paid.` });
   else if (now && t.sellPerTonne && now < t.sellPerTonne)
     signs.push({
       key: `plan:${t.id}`,
-      title: `${t.commodity.name} sells for ${pct(shortfallPct(t.sellPerTonne, now))} less than planned`,
+      title: `The ${t.commodity.name.toLowerCase()} price is ${pct(shortfallPct(t.sellPerTonne, now))} below plan`,
       detail: `${naira(now)} a tonne on the market, against ${naira(t.sellPerTonne)} planned.`,
     });
   return signs;

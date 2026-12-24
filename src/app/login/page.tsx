@@ -6,18 +6,17 @@ import { signIn } from "@/server/actions";
 import { currentPerson } from "@/server/auth";
 
 export const metadata = { title: "Sign in" };
+
 export default async function Login() {
   if (await currentPerson()) redirect("/");
   return (
-    <Door>
-      <h2>Sign in</h2>
-      <ActionForm action={signIn} submit="Sign in">
+    <Door title="Sign in" intro="See what was agreed, what has been counted, and what needs attention.">
+      <ActionForm action={signIn} submit="Sign in" inline wide>
         <Field label="Email" name="email" type="email" autoComplete="username" />
         <Field label="Password" name="password" type="password" autoComplete="current-password" />
+        <p className="-mt-1"><Link className="link" href="/forgot">Forgot your password?</Link></p>
       </ActionForm>
-      <p><Link className="link" href="/forgot">Forgot your password?</Link></p>
-      <p>New to Prudent? <Link className="link" href="/signup">Create an account</Link></p>
-      
+      <p className="border-t border-line pt-5">New to Prudent? <Link className="link" href="/signup">Create an account</Link></p>
     </Door>
   );
 }

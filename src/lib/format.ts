@@ -8,7 +8,8 @@ export function naira(kobo: number) {
   return `₦${nf(0).format(n)}`;
 }
 export const nairaFull = (kobo: number) => `₦${nf(2).format(kobo / 100)}`;
-export const tonnesText = (t: number) => `${nf(3).format(t)} t`;
+/** The space never breaks, so a number stays with its unit. */
+export const tonnesText = (t: number) => `${nf(3).format(t)}\u00A0t`;
 export const pct = (n: number) => `${nf(1).format(n)}%`;
 export const money = (n: number, currency: string) =>
   currency === "NGN" ? `₦${nf(0).format(n)}` : currency === "USD" ? `$${nf(2).format(n)}` : currency === "USX" ? `${nf(2).format(n)}¢` : `${nf(2).format(n)} ${currency}`;

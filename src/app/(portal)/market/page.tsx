@@ -1,28 +1,78 @@
-import { ActionForm, Field } from "@/components/form";
-import { PriceFacts, Trend } from "@/components/market";
+import { DrawerButton } from "@/components/drawer";
+import { Emblem } from "@/components/emblem";
+import { ActionForm } from "@/components/form";
+import { CommodityForm, PriceForm } from "@/components/forms";
+import { NoPrice, PriceHistory, PriceNow, PriceSource, usablePrice } from "@/components/price";
+import { Card, Chip, Empty, Facts, PageHead } from "@/components/ui";
 import { getDb } from "@/db";
-import { day, money, today, when } from "@/lib/format";
-import { enterPrice, refreshPrices } from "@/server/actions";
+import { priceExposure } from "@/lib/calc";
+import { day, money, naira, plural, tonnesText, when } from "@/lib/format";
+import { refreshPrices } from "@/server/actions";
 import { requireViewer } from "@/server/auth";
-import { listFeedRuns, listMarkets } from "@/server/queries";
+import { listFeedRuns, listMarkets, myTransactions, type Market, type TransactionSummary } from "@/server/queries";
 
 export const metadata = { title: "Prices" };
-export default async function MarketPage() {
-  const v = await requireViewer(), staff = v.role === "prudent", db = getDb();
-  const markets = await listMarkets(db, v), runs = staff ? await listFeedRuns(db) : [];
+
+/** How much of the money in these goods moves with this price. */
+function Exposure({ m, deals }: { m: Market; deals: TransactionSummary[] }) {
+  const now = usablePrice(m), counted = deals.reduce((n, t) => n + (t.verifiedTonnes ?? 0), 0);
+  if (!deals.length) return null;
+  const x = now && counted ? priceExposure(counted, now, now) : null;
+  return (
+    <div className="mt-6 border-t border-line pt-5">
+      <h3 className="mb-3">What rides on it</h3>
+      <Facts items={[["Transactions", plural(deals.length, "transaction")], ["Goods counted", tonnesText(counted)], !!x && ["Worth at this price", naira(x.value)], !!x && ["If the price falls 10%", `${naira(x.tenPctFall)} less`]]} />
+    </div>
+  );
+}
+
+function CommodityCard({ m, deals }: { m: Market; deals: TransactionSummary[] }) {
+  return (
+    <Card className="overflow-hidden" flush>
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="p-5 sm:p-6">
+          <div className="mb-4 flex items-center gap-3.5"><Emblem slug={m.commodity.slug} size={48} /><div><h2 className="text-xl tracking-[-0.018em]">{m.commodity.name}</h2><p className="meta">{m.commodity.benchmark}</p></div></div>
+          {m.latest ? <><PriceNow m={m} /><div className="mt-6">{m.series.length >= 5 ? <PriceHistory m={m} /> : <p className="text-soft">A chart appears once there are at least five prices from this source. There {m.series.length === 1 ? "is one" : `are ${m.series.length}`} so far.</p>}</div></> : <NoPrice />}
+        </div>
+        <div className="border-t border-line bg-sunk p-5 sm:p-6 lg:border-t-0 lg:border-l">
+          <h3 className="mb-3">Where it comes from</h3>
+          {m.latest ? <PriceSource m={m} /> : <p className="text-soft">No source has given us a price.</p>}
+          {m.others.length > 0 && (
+            <div className="mt-6 border-t border-line pt-5">
+              <h3 className="mb-3">Other sources</h3>
+              <ul className="grid gap-3 text-sm">{m.others.map((o) => <li key={o.id}><b className="tabular-nums">{money(o.perTonne, o.perTonneCurrency)}</b> a tonne, {day(o.asOf)}<br /><a className="link" href={o.sourceUrl} target="_blank" rel="noreferrer">{o.source}</a></li>)}</ul>
+            </div>
+          )}
+          <Exposure m={m} deals={deals} />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+export default async function Prices({ searchParams }: { searchParams: Promise<{ do?: string; commodity?: string }> }) {
+  const v = await requireViewer(), staff = v.role === "prudent", db = getDb(), list = await myTransactions(), asked = await searchParams;
+  const [markets, runs] = await Promise.all([listMarkets(db, v, list), staff ? listFeedRuns(db) : []]);
   return (
     <>
-      <div className="head"><div><h1>Prices</h1><p>{staff ? "Checked every day. Each price shows where it came from and how old it is." : "Market prices for the goods in your transactions."}</p></div>{staff && <ActionForm action={refreshPrices} submit="Check prices now" quiet className="form" />}</div>
-      <div className={staff ? "split" : ""}><div>
-        {markets.map((m) => <section key={m.commodity.id} className="sheet"><h2>{m.commodity.name}</h2><div className={m.series.length >= 5 ? "grid gap-6 md:grid-cols-2" : ""}><PriceFacts m={m} /><Trend m={m} /></div>
-          {m.others.length > 0 && <div style={{ marginTop: "1.25rem" }}><h3>Other sources</h3><div className="rows small" style={{ marginTop: ".7rem" }}>{m.others.map((o) => <div key={o.id} className="between"><a className="link" href={o.sourceUrl} target="_blank" rel="noreferrer">{o.source}</a><span><b>{money(o.perTonne, o.perTonneCurrency)}</b> a tonne, {day(o.asOf)}</span></div>)}</div></div>}</section>)}
-        {!markets.length && <p className="sheet empty">Prices appear here once you have a transaction.</p>}
+      <PageHead title="Prices" sub={staff ? "Checked every day. Each price shows where it came from and how old it is." : list.length ? "Market prices for the goods in your transactions." : "Market prices for the goods Prudent follows."}
+        actions={staff && (
+          <>
+            <ActionForm action={refreshPrices} submit="Check prices now" icon="refresh" look="second" className="grid gap-2" />
+            <DrawerButton label="Enter a price" icon="edit" title="Enter a price by hand" intro="For goods no feed covers, such as Nigerian sesame. It is labelled as entered by hand." startOpen={asked.do === "enter"}><PriceForm commodities={markets.map((m) => ({ id: m.commodity.id, name: m.commodity.name }))} chosen={asked.commodity} /></DrawerButton>
+          </>
+        )} />
+      <div className="grid gap-5">
+        {markets.map((m) => <CommodityCard key={m.commodity.id} m={m} deals={list.filter((t) => t.commodityId === m.commodity.id)} />)}
+        {!markets.length && <Card><Empty icon="chart" title="No commodities yet" /></Card>}
+        {staff && (
+          <Card title="Price sources" flush action={<DrawerButton label="Add a commodity" icon="plus" look="second small"><CommodityForm /></DrawerButton>}>
+            {runs.length ? (
+              <ul className="rows border-t border-line">{runs.map((r) => <li key={r.source} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3.5 sm:px-6"><div><b>{r.source}</b><p className="meta">{r.ok ? "Checked" : `${r.message.replace("Not connected: no", "No")}. Checked`} {when(r.ranAt)}</p></div><Chip tone={r.ok ? "good" : "plain"} icon={r.ok ? "check" : "info"}>{r.ok ? "Working" : r.message.startsWith("Not connected") ? "Not connected" : "Not working"}</Chip></li>)}</ul>
+            ) : <Empty icon="refresh" title="No source has been checked yet" />}
+          </Card>
+        )}
       </div>
-      {staff && <aside>
-        <section className="sheet"><h2>Sources</h2>{runs.length ? <div className="rows">{runs.map((r) => <div key={r.source}><div className="between"><b>{r.source}</b><span className={`tag ${r.ok ? "done" : "old"}`}>{r.ok ? "Working" : r.message.startsWith("Not connected") ? "Not connected" : "Not working"}</span></div><p className="small soft">{r.ok ? "Checked" : `${r.message.replace("Not connected: no", "No")}. Checked`} {when(r.ranAt)}</p></div>)}</div> : <p className="empty">No source has been checked yet.</p>}</section>
-        <section className="sheet"><h2>Enter a price by hand</h2><p className="small soft" style={{ marginBottom: "1rem" }}>For goods no feed covers, such as Nigerian sesame. It will be labelled as entered by hand.</p>
-          <ActionForm action={enterPrice} submit="Save price" reset><Field as="select" label="Commodity" name="commodityId">{markets.map((m) => <option key={m.commodity.id} value={m.commodity.id}>{m.commodity.name}</option>)}</Field><Field label="Price" name="price" inputMode="decimal" /><div className="grid2"><Field as="select" label="Currency" name="currency"><option value="NGN">Naira</option><option value="USD">US dollars</option></Field><Field as="select" label="Per" name="unit"><option value="kg">Kilogram</option><option value="tonne">Tonne</option></Field></div><Field label="Date of the price" name="asOf" type="date" max={today()} /><Field label="Source" name="source" /><Field label="Link to the source" name="sourceUrl" type="url" /></ActionForm></section>
-      </aside>}</div>
     </>
   );
 }

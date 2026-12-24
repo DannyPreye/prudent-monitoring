@@ -1,18 +1,19 @@
-import Link from "next/link";
+import { Alone } from "@/components/door";
 import { ActionForm } from "@/components/form";
-import { Logo } from "@/components/marks";
+import { LinkButton } from "@/components/ui";
 import { getDb } from "@/db";
 import { confirmEmail } from "@/server/actions";
 import { readLink } from "@/server/people";
 
 export const metadata = { title: "Confirm your email" };
+
 /** A button, not an automatic confirmation: mail scanners open links on their own. */
 export default async function Verify({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params, link = await readLink(getDb(), token, "verify");
+  if (!link) return <Alone title="This link no longer works" intro="It has expired or was already used. Sign in and we can send you a new one."><LinkButton href="/">Continue</LinkButton></Alone>;
   return (
-    <main className="page mx-auto w-full max-w-lg px-5">
-      <div className="brand" style={{ marginBottom: "1.25rem" }}><Logo />Prudent Monitoring</div>
-      <div className="sheet">{link ? <><h1>Is this your email?</h1><p className="soft" style={{ margin: ".7rem 0 1.4rem" }}>{link.email}</p><ActionForm action={confirmEmail} submit="Yes, confirm it"><input type="hidden" name="token" value={token} /></ActionForm></> : <><h1>This link no longer works</h1><p className="soft" style={{ margin: ".7rem 0 1.3rem" }}>It has expired or was already used. Sign in and we can send you a new one.</p><Link className="btn" href="/">Continue</Link></>}</div>
-    </main>
+    <Alone title="Is this your email?" intro={link.email}>
+      <ActionForm action={confirmEmail} submit="Yes, confirm it" inline wide><input type="hidden" name="token" value={token} /></ActionForm>
+    </Alone>
   );
 }
