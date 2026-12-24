@@ -3,7 +3,7 @@ import { hueOf } from "@/components/emblem";
 import { Icon } from "@/components/icons";
 import { NoPrice, PriceNow } from "@/components/price";
 import { ReportLine } from "@/components/report-row";
-import { EarlySign, whoActs } from "@/components/risk";
+import { EarlySign, noAdvice, whoActs } from "@/components/risk";
 import { MoneySplit } from "@/components/split";
 import { TransactionCard } from "@/components/transaction";
 import { Card, Empty, LinkButton, Notice } from "@/components/ui";
@@ -104,9 +104,7 @@ export async function Capital({ viewer, list }: { viewer: Viewer; list: Transact
             </LinkButton>
           }
         >
-          {a.recommendations.length
-            ? whoActs(a.recommendations, me)
-            : `${a.detail} Prudent is preparing a recommendation.`}
+          {a.recommendations.length ? whoActs(a.recommendations, me) : `${a.detail} ${noAdvice(a)}`}
         </Notice>
       ))}
 

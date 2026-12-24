@@ -23,6 +23,9 @@ export const whoCanAct = (t: Pick<TransactionSummary, "owner" | "investors">, a:
 /** The advice that matters most to a reader: their own part, then the other party's, then Prudent's. */
 export const mainAdvice = (recs: Rec[], reader?: string) =>
   recs.findLast((r) => r.owner === reader) ?? recs.findLast((r) => r.owner !== "Prudent") ?? recs.at(-1);
+/** What to say when there is no advice to read. If Prudent has already acted, it asked someone this reader cannot see. */
+export const noAdvice = (a: { status: string }) =>
+  a.status === "mitigating" ? "Prudent is acting on it." : "Prudent is preparing a recommendation.";
 /** Who has to act on it, in words. */
 export function whoActs(recs: Rec[], reader?: string) {
   const asked = [...new Set(recs.map((r) => r.owner))]
@@ -103,7 +106,7 @@ export function RiskItem({
         {!closed && !a.recommendations.length && !staff && (
           <p className="meta mt-3 flex items-center gap-2">
             <Icon name="clock" size={16} />
-            Prudent is preparing a recommendation.
+            {noAdvice(a)}
           </p>
         )}
         {staff && !closed && (

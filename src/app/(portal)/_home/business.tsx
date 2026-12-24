@@ -3,7 +3,7 @@ import { Emblem } from "@/components/emblem";
 import { Icon } from "@/components/icons";
 import { MoneyMeter, NextMilestone } from "@/components/progress";
 import { ReportLine } from "@/components/report-row";
-import { Advice, EarlySign, riskWords } from "@/components/risk";
+import { Advice, EarlySign, noAdvice, riskWords } from "@/components/risk";
 import { countNote, Stack, StackKey } from "@/components/stack";
 import { HealthChip } from "@/components/status";
 import { Timeline } from "@/components/timeline";
@@ -95,7 +95,9 @@ export async function Business({ viewer, list }: { viewer: Viewer; list: Transac
                   {a.recommendations.length ? (
                     a.recommendations.map((r) => <Advice key={r.id} r={r} />)
                   ) : (
-                    <p className="meta">{a.detail} Prudent is preparing a recommendation.</p>
+                    <p className="meta">
+                      {a.detail} {noAdvice(a)}
+                    </p>
                   )}
                 </li>
               ))}

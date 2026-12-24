@@ -1,7 +1,7 @@
 import { Icon } from "@/components/icons";
 import { confirmedText, isLate, MoneyMeter } from "@/components/progress";
 import { ReportLine } from "@/components/report-row";
-import { mainAdvice } from "@/components/risk";
+import { mainAdvice, noAdvice } from "@/components/risk";
 import { countNote, Stack, StackKey } from "@/components/stack";
 import { TabLink } from "@/components/tabs";
 import { Timeline } from "@/components/timeline";
@@ -50,7 +50,7 @@ export function OverviewTab({ t, viewer }: { t: TransactionDetail; viewer: Viewe
                   <b>{a.advice.owner}:</b> {a.advice.action}
                 </>
               ) : (
-                "Prudent is preparing a recommendation."
+                noAdvice(a)
               )}
             </Notice>
           ))}

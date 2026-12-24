@@ -199,7 +199,7 @@ test("a changed agreement and a second investor reach the right people", async (
   await expect(risk).toContainText("Investor B: Hold the second payment.");
   await as(page, "Investor A");
   await page.goto(`${record}?tab=risks`);
-  await expect(risk).toContainText("Prudent is preparing a recommendation.");
+  await expect(risk).toContainText("Prudent is acting on it.");
   await expect(page.getByText(/Hold the second payment|Investor B/)).toHaveCount(0);
 
   await as(page, "Investor B");
