@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons";
-import { MoneyMeter } from "@/components/progress";
+import { confirmedText, MoneyMeter } from "@/components/progress";
 import { ReportLine } from "@/components/report-row";
 import { mainAdvice } from "@/components/risk";
 import { countNote, Stack, StackKey } from "@/components/stack";
@@ -7,7 +7,7 @@ import { TabLink } from "@/components/tabs";
 import { Timeline } from "@/components/timeline";
 import { Card, Empty, Facts, Notice } from "@/components/ui";
 import { shortfallPct } from "@/lib/calc";
-import { day, inDays, naira, plural, tonnesText } from "@/lib/format";
+import { day, inDays, naira, tonnesText } from "@/lib/format";
 import type { Viewer } from "@/server/access";
 import type { TransactionDetail } from "@/server/queries";
 import { asLine } from "./reports";
@@ -86,7 +86,7 @@ export function OverviewTab({ t, viewer }: { t: TransactionDetail; viewer: Viewe
       </div>
       <Card
         title="Timeline"
-        note={`${day(t.startsOn)} to ${day(t.endsOn)}, ${plural(t.milestones.filter((m) => m.done).length, "milestone")} of ${t.milestones.length} confirmed`}
+        note={`${day(t.startsOn)} to ${day(t.endsOn)}, ${confirmedText(t.milestones)}`}
         className="mt-5"
       >
         <Timeline t={t} />

@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { today } from "./format";
+import { day, today } from "./format";
 
 /** Every rule for what people may type, in words that say what to do. The server decides with these; forms use them to warn early. */
 const words = (missing: string, most = 200) =>
   z.string({ error: missing }).trim().min(1, missing).max(most, `Use ${most} characters or fewer.`);
-const isoDate = (missing: string) => z.string({ error: missing }).regex(/^\d{4}-\d{2}-\d{2}$/, missing);
+const isoDate = (missing: string) => z.iso.date({ error: missing });
+const isDate = (d: unknown): d is string => z.iso.date().safeParse(d).success;
 const pastDate = (missing: string) => isoDate(missing).refine((d) => d <= today(), "This date is in the future.");
 const optional = <T extends z.ZodType>(t: T) =>
   z.preprocess((v) => (v === "" || v == null ? undefined : v), t.optional());
@@ -95,6 +96,24 @@ const datesInOrder = {
     return !!v.startsOn && !!v.endsOn;
   },
 };
+type Dated = { startsOn: string; endsOn: string; milestones: { dueOn: string }[] };
+/** A milestone outside the agreement would sit off its timeline, and could be overdue before the work starts. */
+const milestonesInside = ({ startsOn, endsOn, milestones }: Dated, ctx: z.RefinementCtx) =>
+  milestones.forEach((m, i) => {
+    if (!isDate(m?.dueOn) || (m.dueOn >= startsOn && m.dueOn <= endsOn)) return;
+    const message =
+      m.dueOn < startsOn
+        ? `This is before the agreement starts, on ${day(startsOn)}.`
+        : `This is after the agreement ends, on ${day(endsOn)}.`;
+    ctx.addIssue({ code: "custom", path: ["milestones", i, "dueOn"], message });
+  });
+/** Also checked while other answers are missing, once the dates of the agreement make sense. */
+const onceDated = {
+  when: ({ value }: { value: unknown }) => {
+    const v = value as Partial<Dated>;
+    return isDate(v.startsOn) && isDate(v.endsOn) && v.startsOn <= v.endsOn && Array.isArray(v.milestones);
+  },
+};
 export const transactionInput = z
   .object({
     ...agreement,
@@ -102,10 +121,12 @@ export const transactionInput = z
     ownerId: z.uuid("Choose the investee."),
     commodityId: z.uuid("Choose the commodity."),
   })
-  .refine((v) => v.endsOn >= v.startsOn, datesInOrder);
+  .refine((v) => v.endsOn >= v.startsOn, datesInOrder)
+  .superRefine(milestonesInside, onceDated);
 export const agreementInput = z
   .object({ ...agreement, reason: words("Say why the agreement is changing.", 500) })
-  .refine((v) => v.endsOn >= v.startsOn, datesInOrder);
+  .refine((v) => v.endsOn >= v.startsOn, datesInOrder)
+  .superRefine(milestonesInside, onceDated);
 export const investorInput = z.object({
   ...contract,
   transactionId: z.uuid(),

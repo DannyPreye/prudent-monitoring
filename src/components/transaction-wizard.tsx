@@ -197,7 +197,12 @@ export function TransactionWizard({
               />
             </fieldset>
             <fieldset hidden={step !== 2} aria-label={STEPS[2].title}>
-              <MilestoneFields rows={rows} onChange={setRows} />
+              {f.startsOn && f.endsOn && (
+                <p className="mb-4 text-soft">
+                  The agreement runs from {day(f.startsOn)} to {day(f.endsOn)}. Every milestone falls inside it.
+                </p>
+              )}
+              <MilestoneFields rows={rows} onChange={setRows} from={f.startsOn} to={f.endsOn} />
               <h3 className="mt-8 mb-1 text-[1.0625rem]">When should an alert be raised?</h3>
               <p className="mb-4 text-soft">Both parties are told automatically once a limit is passed.</p>
               <LimitFields />

@@ -58,6 +58,8 @@ export async function Capital({ viewer, list }: { viewer: Viewer; list: Transact
     { key: "back", label: "Back with you", amount: back, hue: "var(--color-ink)" },
   ];
   const alone = list.length === 1,
+    // Two or four cards fill rows of two. Any other number leaves less empty space in rows of three.
+    inPairs = list.length === 2 || list.length === 4,
     me = list[0].investors[0].name;
   const prices = (
     <Card title="Market prices" flush action={more("/market", "All prices")}>
@@ -110,7 +112,7 @@ export async function Capital({ viewer, list }: { viewer: Viewer; list: Transact
 
       <h2 className="mt-8 mb-3 text-xl tracking-[-0.018em]">Your {list.length === 1 ? "investment" : "investments"}</h2>
       <div
-        className={`grid items-start gap-5 ${alone ? "xl:grid-cols-[minmax(0,1fr)_400px]" : "md:grid-cols-2 md:items-stretch 2xl:grid-cols-3"}`}
+        className={`grid items-start gap-5 ${alone ? "xl:grid-cols-[minmax(0,1fr)_400px]" : `md:grid-cols-2 md:items-stretch ${inPairs ? "" : "min-[85rem]:grid-cols-3"}`}`}
       >
         {list.map((t) => (
           <TransactionCard key={t.id} t={t} />

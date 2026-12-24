@@ -1,5 +1,5 @@
 import { shortfallPct } from "@/lib/calc";
-import { daysTo, inDays, naira, pct, tonnesText } from "@/lib/format";
+import { daysTo, inDays, naira, pct, plural, tonnesText } from "@/lib/format";
 import type { TransactionSummary } from "@/server/read";
 
 const width = (n: number) => ({ width: `${Math.max(0, Math.min(100, n))}%` });
@@ -80,6 +80,9 @@ export function MoneyMeter({
   return <Meter label="Repaid" value={`${naira(t.repaid)} of ${naira(t.principal)}`} full={t.repaidPct} note={note} />;
 }
 
+export const confirmedText = (milestones: { done: boolean }[]) =>
+  `${milestones.filter((m) => m.done).length} of ${plural(milestones.length, "milestone")} confirmed`;
+
 export function NextMilestone({
   t: { milestones, outstanding },
   of,
@@ -89,7 +92,6 @@ export function NextMilestone({
 }) {
   if (!outstanding) return <span>Nothing more is due.</span>;
   const next = milestones.find((m) => !m.done),
-    done = milestones.filter((m) => m.done).length,
     late = !!next && daysTo(next.dueOn) < 0;
   return next ? (
     <span>
@@ -98,7 +100,8 @@ export function NextMilestone({
     </span>
   ) : (
     <span>
-      {of ? `${of}: all` : "All"} {done} milestones confirmed
+      {of && `${of}: `}
+      {confirmedText(milestones)}
     </span>
   );
 }

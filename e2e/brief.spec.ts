@@ -336,7 +336,7 @@ test.describe("3B. Investor portal", () => {
     await expect(
       steps.getByRole("listitem").filter({ hasText: "Goods sold and principal repaid" }).locator("visible=true"),
     ).toContainText("26 Feb 2027");
-    await expect(steps).toContainText("milestone of 4 confirmed");
+    await expect(steps).toContainText("1 of 4 milestones confirmed");
   });
 
   test("4. capital deployed, repayments and outstanding exposure", async () => {

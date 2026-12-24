@@ -81,7 +81,11 @@ test("a missing business or commodity can be added without losing the form", asy
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Add at least one milestone.")).toBeVisible();
+  await expect(page.getByText("The agreement runs from 1 Dec 2026 to 31 May 2027.")).toBeVisible();
   await page.getByLabel("Milestone 1", { exact: true }).fill("Principal repaid");
+  await page.getByLabel("Due", { exact: true }).first().fill("2026-11-15");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("This is before the agreement starts, on 1 Dec 2026.")).toBeVisible();
   await page.getByLabel("Due", { exact: true }).first().fill("2027-05-31");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Open the record" }).click();
@@ -163,8 +167,11 @@ test("a changed agreement and a second investor reach the right people", async (
   await section(page, "Agreement").click();
   await page.getByRole("link", { name: "Change the agreement" }).click();
   await page.getByLabel("Agreed volume, in tonnes").fill("80");
+  await page.getByLabel("Ends").fill("2027-03-31");
   await page.getByRole("button", { name: "Save the change" }).click();
   await expect(page.getByText("Say why the agreement is changing.")).toBeVisible();
+  await expect(page.getByText("This is after the agreement ends, on 31 Mar 2027.")).toBeVisible();
+  await page.getByLabel("Ends").fill("2027-04-30");
   await page.getByLabel("Reason").fill("The mill asked for more.");
   await page.getByRole("button", { name: "Save the change" }).click();
   await expect(page.getByText("Agreement changed.")).toBeVisible();

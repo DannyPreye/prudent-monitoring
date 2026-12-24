@@ -158,6 +158,25 @@ describe("typing amounts and dates", () => {
     const r = transactionInput.safeParse({ startsOn: "2027-02-01", endsOn: "2027-01-01", milestones: [] });
     expect(r.error!.issues.map((i) => i.message)).toContain("The end date is before the start date.");
   });
+  it("keeps every milestone inside the agreement, and says which one is not", () => {
+    const wrong = (dates: string[], startsOn = "2026-12-24", endsOn = "2026-12-26") =>
+      transactionInput
+        .safeParse({ startsOn, endsOn, milestones: dates.map((dueOn) => ({ title: "Goods sold", dueOn })) })
+        .error!.issues.filter((i) => i.path[0] === "milestones")
+        .map((i) => `${i.path.join(".")}: ${i.message}`);
+    expect(wrong(["2026-12-05", "2026-12-25", "2026-12-31"])).toEqual([
+      "milestones.0.dueOn: This is before the agreement starts, on 24 Dec 2026.",
+      "milestones.2.dueOn: This is after the agreement ends, on 26 Dec 2026.",
+    ]);
+    expect(wrong(["2026-12-24", "2026-12-26"])).toEqual([]);
+    // One problem at a time: dates in the wrong order are reported on their own.
+    expect(wrong(["2026-12-25"], "2027-02-01", "2027-01-01")).toEqual([]);
+    expect(wrong([""])).toEqual(["milestones.0.dueOn: Choose a date."]);
+  });
+  it("refuses a day that does not exist", () => {
+    const r = transactionInput.safeParse({ startsOn: "2026-02-31", endsOn: "2026-03-10", milestones: [] });
+    expect(r.error!.issues.find((i) => i.path[0] === "startsOn")!.message).toBe("Choose the start date.");
+  });
   it("says how far away a date is", () => {
     expect(inDays("2026-12-31", "2026-12-24")).toBe("in 7 days");
     expect(inDays("2026-12-21", "2026-12-24")).toBe("3 days ago");

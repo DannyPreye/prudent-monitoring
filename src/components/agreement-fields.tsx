@@ -86,10 +86,15 @@ const EXAMPLES = ["Full volume in the warehouse", "Goods sold", "Principal repai
 export function MilestoneFields({
   rows,
   onChange,
+  from,
+  to,
   locked = [],
 }: {
   rows: MilestoneRow[];
   onChange: (rows: MilestoneRow[]) => void;
+  /** The dates of the agreement, where the form knows them already. The date picker then offers no others. */
+  from?: string;
+  to?: string;
   /** Already part of a report, so they have to stay. */ locked?: string[];
 }) {
   const set = (key: number, part: Partial<MilestoneRow>) =>
@@ -120,6 +125,8 @@ export function MilestoneFields({
                 label="Due"
                 name="milestoneDue"
                 type="date"
+                min={from || undefined}
+                max={to || undefined}
                 problem={`milestones.${at}.dueOn`}
                 value={r.dueOn}
                 onChange={(e) => set(r.key, { dueOn: e.target.value })}
