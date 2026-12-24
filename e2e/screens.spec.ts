@@ -43,6 +43,8 @@ const sections = async (page: Page, business: string) => {
   }
 };
 
+// Each test opens a dozen screens or more, at two sizes, and reads every element on them.
+test.describe.configure({ timeout: 240_000 });
 test.beforeEach(async ({ page }) => page.emulateMedia({ reducedMotion: "reduce" }));
 
 test("screens before signing in", async ({ page }) => {

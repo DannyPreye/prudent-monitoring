@@ -72,7 +72,7 @@ I used one AI tool, Claude Code (Claude Opus), from start to finish.
 - **Nothing is stored that can be worked out.** Exposure, shortfall, progress and margin are calculated each time, so they cannot drift away from the records. This costs a little speed.
 - **A published report is locked.** A correction is a new version with a reason. The old one stays readable.
 - **"Tonnes due by this visit."** A count taken halfway through buying is not a shortfall. The figure starts at the full agreed volume, and whoever writes the report can lower it.
-- **An alert is raised once per cause.** It updates itself, closes itself when the figures recover, and comes back only if things get worse. People are emailed once, not every day.
+- **An alert is raised once per cause.** It updates itself, and closes itself when the figures recover. If a person closes it, it comes back only if things get worse. If the problem goes away and later returns, that is a new alert. People are emailed once, and again only if it becomes more serious.
 - **Early signs are separate from alerts.** A price drifting down or too much money with one business is shown before any limit is broken, and nobody is asked to act yet.
 - **Evidence is stored in the database.** It is simple and private, and every file is read through the same access rule. It limits each upload to 4 MB.
 - **One person can write, verify and publish.** This lets a reviewer run the whole flow alone. The history records who did each step.

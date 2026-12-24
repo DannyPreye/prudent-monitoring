@@ -24,6 +24,14 @@ Production is Neon Postgres. The app connects through the pooled address (`DATAB
 
 With `DATABASE_URL` in `.env.local`, everything you run locally uses that database, `pnpm run setup` included. Leave it empty for the embedded one, or use `neon checkout` to work on a separate branch.
 
+### Put it online
+
+1. Import the repository into Vercel. No build settings need changing.
+2. Add `DATABASE_URL`, `BETTER_AUTH_SECRET`, `CRON_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `MANSA_API_KEY` and `METALCHARTS_API_KEY`. Leave `BETTER_AUTH_URL` out, because the app uses its Vercel address. Set it only for a custom domain.
+3. Run `pnpm run setup` on your own computer against the same database: once before the first deploy, and again whenever `drizzle/` has a new file. It is safe to repeat.
+
+Vercel then calls `/api/cron/prices` every day at 17:00 UTC to check prices and risks.
+
 ### Checks
 
 `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build && pnpm test:e2e` (first run `pnpm exec playwright install chromium`, or set `E2E_BROWSER` to an installed browser). `pnpm format` tidies the code. Browser tests ignore `DATABASE_URL`. To run them against Neon, set `E2E_DATABASE_URL` and `E2E_DATABASE_URL_UNPOOLED` to a throwaway branch.
@@ -91,7 +99,7 @@ Next.js (App Router), TypeScript, Postgres with Drizzle, Better Auth, Zod, Tailw
 - **Nothing is typed in that can be worked out.** Exposure, shortfall, progress and margin are calculated on read. Money is whole kobo.
 - **Published means locked.** Reports go draft, verified, published. Metrics and alerts read published reports only. A correction is a new version with a reason, and the old one stays visible.
 - **Tonnes due by this visit.** A count taken mid-purchase is not a shortfall. It defaults to the full agreed volume, and the analyst can lower it.
-- **Alerts do not repeat.** Each cause has one alert. It updates, clears itself when the figures recover, and reopens only if things get worse.
+- **Alerts do not repeat.** Each cause has one alert. It updates, and clears itself when the figures recover. One that a person closed reopens only if things get worse, and a problem that goes away and returns raises a new alert.
 - **History is only ever added to.** The database itself refuses to change or delete an entry.
 - **Agreements can change, with a reason.** Volume, dates and limits can be edited, and investors added. The history keeps the old and new values.
 - **Evidence stays private.** Files are in Postgres and served through the same access check, with the type read from the file itself.
