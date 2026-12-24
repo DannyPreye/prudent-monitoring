@@ -87,7 +87,7 @@ I used one AI tool, Claude Code (Claude Opus), from start to finish.
 
 ## 6. Known limits
 
-- **Email:** Resend's free plan sends up to 100 emails a day. Nothing is sent to the six sample accounts, because their addresses are made up.
+- **Email:** Resend's free plan sends up to 100 emails a day, and replies are not received. Nothing is sent to the six sample accounts, because their addresses are made up.
 - **Sesame:** its price has to be entered by hand, and is marked outdated after seven days.
 - **Lithium:** the price is for refined carbonate, not ore, so it is shown as a benchmark only.
 - **Yahoo Finance** has no official public API, so that feed could change without notice.
