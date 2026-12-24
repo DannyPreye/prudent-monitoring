@@ -289,20 +289,18 @@ describe("the eight steps", () => {
     const w = await world(),
       t = await find(w, w.desk, "Alpha Commodities");
     const add = (perTonne: number, d: string) =>
-      w.db
-        .insert(s.pricePoints)
-        .values({
-          commodityId: t.commodityId,
-          source: "Test",
-          sourceUrl: "https://x.example",
-          method: "api",
-          price: perTonne,
-          currency: "NGN",
-          unit: "tonne",
-          perTonne,
-          perTonneCurrency: "NGN",
-          asOf: new Date(d),
-        });
+      w.db.insert(s.pricePoints).values({
+        commodityId: t.commodityId,
+        source: "Test",
+        sourceUrl: "https://x.example",
+        method: "api",
+        price: perTonne,
+        currency: "NGN",
+        unit: "tonne",
+        perTonne,
+        perTonneCurrency: "NGN",
+        asOf: new Date(d),
+      });
     await add(1000, "2027-01-01");
     await add(910, "2027-01-05");
     await svc.assessAll(w.db);
@@ -329,20 +327,18 @@ describe("a problem that comes back", () => {
     const { commodityId } = await alpha();
     const market = async (price: number, on: string) => {
       const perTonne = price * 1000;
-      await w.db
-        .insert(s.pricePoints)
-        .values({
-          commodityId,
-          source: "Test market",
-          sourceUrl: "https://example.com",
-          method: "manual",
-          price,
-          currency: "NGN",
-          unit: "kg",
-          perTonne,
-          perTonneCurrency: "NGN",
-          asOf: new Date(on),
-        });
+      await w.db.insert(s.pricePoints).values({
+        commodityId,
+        source: "Test market",
+        sourceUrl: "https://example.com",
+        method: "manual",
+        price,
+        currency: "NGN",
+        unit: "kg",
+        perTonne,
+        perTonneCurrency: "NGN",
+        asOf: new Date(on),
+      });
       await svc.assessAll(w.db);
     };
     await market(1000, "2027-01-01");

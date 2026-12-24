@@ -63,18 +63,16 @@ export async function seed(db: Db, passwordHash: string) {
   const org = (n: string) => orgs.find((o) => o.name === n)!.id;
   for (const a of demoAccounts) {
     const id = randomUUID();
-    await db
-      .insert(s.user)
-      .values({
-        id,
-        name: a.name,
-        email: a.email,
-        emailVerified: true,
-        role: a.role,
-        orgId: a.org ? org(a.org) : null,
-        isAdmin: a.role === "prudent",
-        onboardedAt: new Date(),
-      });
+    await db.insert(s.user).values({
+      id,
+      name: a.name,
+      email: a.email,
+      emailVerified: true,
+      role: a.role,
+      orgId: a.org ? org(a.org) : null,
+      isAdmin: a.role === "prudent",
+      onboardedAt: new Date(),
+    });
     await db
       .insert(s.account)
       .values({ id: randomUUID(), accountId: id, providerId: "credential", userId: id, password: passwordHash });
@@ -229,19 +227,17 @@ export async function seed(db: Db, passwordHash: string) {
   });
 
   // A real published price, copied by hand because no open feed carries Nigerian sesame.
-  await db
-    .insert(s.pricePoints)
-    .values({
-      commodityId: commodity.sesame,
-      source: "Nigerian exchange spot, Mansa Markets",
-      sourceUrl: "https://www.mansamarkets.com/commodities/sesame/nigeria",
-      method: "manual",
-      price: 1400,
-      currency: "NGN",
-      unit: "kg",
-      perTonne: 1_400_000,
-      perTonneCurrency: "NGN",
-      asOf: new Date("2026-12-22"),
-    });
+  await db.insert(s.pricePoints).values({
+    commodityId: commodity.sesame,
+    source: "Nigerian exchange spot, Mansa Markets",
+    sourceUrl: "https://www.mansamarkets.com/commodities/sesame/nigeria",
+    method: "manual",
+    price: 1400,
+    currency: "NGN",
+    unit: "kg",
+    perTonne: 1_400_000,
+    perTonneCurrency: "NGN",
+    asOf: new Date("2026-12-22"),
+  });
   return true;
 }

@@ -31,16 +31,14 @@ const log = (
   summary: string,
   opts: { internal?: boolean; data?: unknown } = {},
 ) =>
-  tx
-    .insert(s.auditLog)
-    .values({
-      transactionId,
-      actorId: v?.userId ?? null,
-      action,
-      summary,
-      internal: opts.internal ?? false,
-      data: opts.data ?? null,
-    });
+  tx.insert(s.auditLog).values({
+    transactionId,
+    actorId: v?.userId ?? null,
+    action,
+    summary,
+    internal: opts.internal ?? false,
+    data: opts.data ?? null,
+  });
 
 export type UploadFile = { name: string; bytes: Buffer };
 export const MAX_UPLOAD = 4 * 1024 * 1024;
@@ -290,16 +288,14 @@ async function addEvidence(tx: Tx, reportId: string, files: UploadFile[]) {
   for (const f of files) {
     const mime = sniff(f.bytes);
     if (!mime) throw new Refused(`${f.name} is not a PDF, JPEG, PNG or WebP file.`);
-    await tx
-      .insert(s.evidence)
-      .values({
-        reportId,
-        name: f.name.replace(/[\r\n"\\/]/g, "_").slice(0, 160),
-        mime,
-        size: f.bytes.length,
-        sha256: createHash("sha256").update(f.bytes).digest("hex"),
-        bytes: f.bytes,
-      });
+    await tx.insert(s.evidence).values({
+      reportId,
+      name: f.name.replace(/[\r\n"\\/]/g, "_").slice(0, 160),
+      mime,
+      size: f.bytes.length,
+      sha256: createHash("sha256").update(f.bytes).digest("hex"),
+      bytes: f.bytes,
+    });
   }
 }
 export async function saveDraft(
@@ -427,23 +423,21 @@ export async function amendReport(db: Db, v: Viewer, id: string, reason: string)
       .where(and(eq(s.reports.seriesId, r.seriesId), inArray(s.reports.status, ["draft", "verified"])));
     if (open) throw new Refused("An amendment to this report is already in progress.");
     const newId = randomUUID();
-    await tx
-      .insert(s.reports)
-      .values({
-        id: newId,
-        seriesId: r.seriesId,
-        version: r.version + 1,
-        amends: r.id,
-        amendmentReason: why,
-        transactionId: r.transactionId,
-        title: r.title,
-        visitedOn: r.visitedOn,
-        location: r.location,
-        findings: r.findings,
-        tonnesToDate: r.tonnesToDate,
-        tonnesDueByVisit: r.tonnesDueByVisit,
-        createdBy: v.userId,
-      });
+    await tx.insert(s.reports).values({
+      id: newId,
+      seriesId: r.seriesId,
+      version: r.version + 1,
+      amends: r.id,
+      amendmentReason: why,
+      transactionId: r.transactionId,
+      title: r.title,
+      visitedOn: r.visitedOn,
+      location: r.location,
+      findings: r.findings,
+      tonnesToDate: r.tonnesToDate,
+      tonnesDueByVisit: r.tonnesDueByVisit,
+      createdBy: v.userId,
+    });
     await tx.execute(
       sql`insert into report_milestones (report_id, milestone_id) select ${newId}::uuid, milestone_id from report_milestones where report_id = ${id}::uuid`,
     );

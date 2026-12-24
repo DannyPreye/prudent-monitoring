@@ -100,19 +100,17 @@ export async function invite(db: Db, v: Viewer, raw: unknown) {
     if (taken) throw new Refused(`${input.email} already has an account.`);
     // A newer invitation replaces an older one, so only one link ever works.
     await tx.delete(s.accessLinks).where(and(eq(s.accessLinks.email, input.email), isNull(s.accessLinks.usedAt)));
-    await tx
-      .insert(s.accessLinks)
-      .values({
-        tokenHash: hash(token),
-        purpose: "join",
-        email: input.email,
-        name: input.name,
-        role: org ? org.kind : "prudent",
-        orgId: org?.id ?? null,
-        isAdmin: !org && input.isAdmin,
-        createdBy: v.userId,
-        expiresAt: later(JOIN_HOURS),
-      });
+    await tx.insert(s.accessLinks).values({
+      tokenHash: hash(token),
+      purpose: "join",
+      email: input.email,
+      name: input.name,
+      role: org ? org.kind : "prudent",
+      orgId: org?.id ?? null,
+      isAdmin: !org && input.isAdmin,
+      createdBy: v.userId,
+      expiresAt: later(JOIN_HOURS),
+    });
     await note(
       tx,
       v.userId,
@@ -131,19 +129,17 @@ export async function resetLink(db: Db, v: Viewer, userId: string) {
     if (u.disabledAt) throw new Refused("Switch the account on first.");
     if (isLockedDemo(u.email)) throw new Refused("This is a shared demo account, so its password cannot be changed.");
     await tx.delete(s.accessLinks).where(and(eq(s.accessLinks.email, u.email), isNull(s.accessLinks.usedAt)));
-    await tx
-      .insert(s.accessLinks)
-      .values({
-        tokenHash: hash(token),
-        purpose: "reset",
-        email: u.email,
-        name: u.name,
-        role: u.role,
-        orgId: u.orgId,
-        userId: u.id,
-        createdBy: v.userId,
-        expiresAt: later(RESET_HOURS),
-      });
+    await tx.insert(s.accessLinks).values({
+      tokenHash: hash(token),
+      purpose: "reset",
+      email: u.email,
+      name: u.name,
+      role: u.role,
+      orgId: u.orgId,
+      userId: u.id,
+      createdBy: v.userId,
+      expiresAt: later(RESET_HOURS),
+    });
     await note(tx, v.userId, "account.reset_issued", `Made a new password link for ${u.name}`);
   });
   return token;
@@ -164,17 +160,15 @@ async function ownLink(db: Db, u: typeof s.user.$inferSelect, purpose: "reset" |
     await tx
       .delete(s.accessLinks)
       .where(and(eq(s.accessLinks.userId, u.id), eq(s.accessLinks.purpose, purpose), isNull(s.accessLinks.usedAt)));
-    await tx
-      .insert(s.accessLinks)
-      .values({
-        tokenHash: hash(token),
-        purpose,
-        email: u.email,
-        name: u.name,
-        userId: u.id,
-        createdBy: u.id,
-        expiresAt: later(hours),
-      });
+    await tx.insert(s.accessLinks).values({
+      tokenHash: hash(token),
+      purpose,
+      email: u.email,
+      name: u.name,
+      userId: u.id,
+      createdBy: u.id,
+      expiresAt: later(hours),
+    });
   });
   return { token, name: u.name, email: u.email };
 }

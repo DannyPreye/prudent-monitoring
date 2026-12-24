@@ -107,14 +107,12 @@ export async function recordPrice(db: Db, v: Viewer, raw: unknown) {
       target: [pricePoints.commodityId, pricePoints.source, pricePoints.asOf],
       set: { ...row, fetchedAt: new Date() },
     });
-  await db
-    .insert(auditLog)
-    .values({
-      actorId: v.userId,
-      action: "price.entered",
-      summary: `Entered a ${c.name} price from ${i.source}`,
-      internal: true,
-      data: { price: i.price, currency: i.currency, unit: i.unit, asOf: i.asOf },
-    });
+  await db.insert(auditLog).values({
+    actorId: v.userId,
+    action: "price.entered",
+    summary: `Entered a ${c.name} price from ${i.source}`,
+    internal: true,
+    data: { price: i.price, currency: i.currency, unit: i.unit, asOf: i.asOf },
+  });
   await assessAll(db);
 }
