@@ -289,10 +289,11 @@ type Finding = { key: string; kind: "procurement_shortfall" | "price_drop" | "mi
 async function settle(tx: Tx, transactionId: string, prefix: string, found: Finding | null, why = "back within the agreed limit") {
   const [old] = await tx.select().from(s.alerts).where(eq(s.alerts.dedupeKey, prefix)).for("update");
   if (!found) {
-    if (old && old.status !== "resolved") {
-      await tx.update(s.alerts).set({ status: "resolved", resolvedAt: new Date() }).where(eq(s.alerts.id, old.id));
-      await log(tx, null, transactionId, "alert.cleared", `Cleared the alert “${old.title}”: ${why}`);
-    }
+    if (!old) return;
+    const open = old.status !== "resolved";
+    // The cause is gone, so its key is given up. If it ever comes back, that is a new alert that needs its own advice.
+    await tx.update(s.alerts).set({ dedupeKey: `${prefix}:ended:${old.id}`, ...(open && { status: "resolved" as const, resolvedAt: new Date() }) }).where(eq(s.alerts.id, old.id));
+    if (open) await log(tx, null, transactionId, "alert.cleared", `Cleared the alert “${old.title}”: ${why}`);
     return;
   }
   const values = { severity: found.severity, title: found.title, detail: found.detail, measuredPct: found.measured ?? null, thresholdPct: found.threshold ?? null };
@@ -302,7 +303,7 @@ async function settle(tx: Tx, transactionId: string, prefix: string, found: Find
   } else if (old.status !== "resolved") {
     await tx.update(s.alerts).set(values).where(eq(s.alerts.id, old.id));
   } else if ((found.measured ?? 0) > (old.measuredPct ?? 0)) {
-    // A closed alert only comes back if things got worse than when it was closed.
+    // Someone closed it and the cause never went away. It only comes back if things got worse.
     await tx.update(s.alerts).set({ ...values, status: "open", resolvedAt: null, raisedAt: new Date() }).where(eq(s.alerts.id, old.id));
     await log(tx, null, transactionId, "alert.reopened", `Reopened an alert automatically: ${found.title}`);
   }

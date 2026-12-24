@@ -6,6 +6,8 @@ const headers = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
 ];
 const nextConfig: NextConfig = {
+  // Lets a second build be made and tested while the first one is running.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // Every page depends on who is signed in, so nothing is prerendered or shared between users.
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   experimental: { serverActions: { bodySizeLimit: "4.4mb" } },

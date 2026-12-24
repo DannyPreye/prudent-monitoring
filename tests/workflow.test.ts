@@ -129,6 +129,48 @@ describe("the eight steps", () => {
   });
 });
 
+describe("a problem that comes back", () => {
+  let w: W; beforeAll(async () => { w = await world(); });
+  const alpha = () => find(w, w.a, "Alpha Commodities");
+  const alerts = async (kind: string) => (await getTransaction(w.db, w.alpha, (await alpha()).id))!.allAlerts.filter((a) => a.kind === kind);
+
+  it("raises a new price alert, even for a smaller fall than last time", async () => {
+    const { commodityId } = await alpha();
+    const market = async (price: number, on: string) => {
+      const perTonne = price * 1000;
+      await w.db.insert(s.pricePoints).values({ commodityId, source: "Test market", sourceUrl: "https://example.com", method: "manual", price, currency: "NGN", unit: "kg", perTonne, perTonneCurrency: "NGN", asOf: new Date(on) });
+      await svc.assessAll(w.db);
+    };
+    await market(1000, "2027-01-01");
+    await market(860, "2027-01-05");
+    const [first] = await alerts("price_drop");
+    expect(first).toMatchObject({ status: "open", measuredPct: 14 });
+    await svc.recommend(w.db, w.desk, { alertId: first.id, action: "Hold the stock", owner: "Alpha Commodities" });
+
+    await market(1000, "2027-02-10");
+    expect(await alerts("price_drop")).toMatchObject([{ status: "resolved" }]);
+
+    await market(880, "2027-02-12");
+    const now = await alerts("price_drop");
+    expect(now).toHaveLength(2);
+    expect(now.find((a) => a.status === "open")).toMatchObject({ measuredPct: 12, recommendations: [] });
+    expect(now.find((a) => a.id === first.id)).toMatchObject({ status: "resolved", measuredPct: 14, recommendations: [{ action: "Hold the stock" }] });
+  });
+  it("raises a new alert when a milestone slips past its new date too", async () => {
+    const { id } = await alpha();
+    const due = async (dueOn: string) => { await w.db.update(s.milestones).set({ dueOn }).where(eq(s.milestones.title, "Full volume in warehouse")); await svc.assessAll(w.db); };
+    await due("2026-12-01"); expect(await alerts("milestone_overdue")).toMatchObject([{ status: "open" }]);
+    await due("2027-06-01"); expect(await alerts("milestone_overdue")).toMatchObject([{ status: "resolved" }]);
+    await due("2026-12-10"); expect((await alerts("milestone_overdue")).map((a) => a.status).sort()).toEqual(["open", "resolved"]);
+    expect((await getTransaction(w.db, w.alpha, id))!.alerts.filter((a) => a.kind === "milestone_overdue")).toHaveLength(1);
+  });
+  it("leaves an alert closed when a person closed it and nothing got worse", async () => {
+    const [short] = await alerts("procurement_shortfall");
+    await svc.resolveAlert(w.db, w.desk, short.id); await svc.assessAll(w.db);
+    expect(await alerts("procurement_shortfall")).toMatchObject([{ id: short.id, status: "resolved" }]);
+  });
+});
+
 describe("managing a record after it is opened", () => {
   let w: W; beforeAll(async () => { w = await world(); });
   const terms = async () => { const t = (await getTransaction(w.db, w.desk, (await find(w, w.desk, "Alpha Commodities")).id))!; const { title, activity, startsOn, endsOn, expectedTonnes, buyPerTonne, sellPerTonne, shortfallThresholdPct, priceDropThresholdPct } = t; return { t, now: { title, activity, startsOn, endsOn, expectedTonnes, buyPerTonne: buyPerTonne! / 100, sellPerTonne: sellPerTonne! / 100, shortfallThresholdPct, priceDropThresholdPct, milestones: t.milestones.map(({ id, title, dueOn }) => ({ id, title, dueOn })) } }; };
